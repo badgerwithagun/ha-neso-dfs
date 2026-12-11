@@ -107,11 +107,6 @@ def zone_of_unit(unit_id: str) -> int:
     return int(match.group("zone"))
 
 
-def is_unit_id(candidate: str) -> bool:
-    """Return whether ``candidate`` looks like a DFS unit id."""
-    return _UNIT_ID_PATTERN.match(candidate.strip().upper()) is not None
-
-
 def parse_zonal_caps(raw: str | None) -> dict[int, float]:
     """Return the per-zone megawatt caps from a ``Zonal Cap`` field.
 

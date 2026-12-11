@@ -7,6 +7,7 @@ from typing import Final
 DOMAIN: Final = "neso_dfs"
 
 CONF_UNIT_ID: Final = "unit_id"
+CONF_ZONE: Final = "zone"
 CONF_PARTICIPANT_NAME: Final = "participant_name"
 CONF_COMPARISON_UNIT_ID: Final = "comparison_unit_id"
 

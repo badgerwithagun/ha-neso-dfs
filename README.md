@@ -1,5 +1,9 @@
 # NESO Demand Flexibility Service for Home Assistant
 
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=badgerwithagun&repository=ha-neso-dfs&category=integration)
+[![hacs](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![licence](https://img.shields.io/github/license/badgerwithagun/ha-neso-dfs.svg)](LICENSE)
+
 Alerts you when NESO accepts a Demand Flexibility Service (DFS) bid from the
 provider behind your flexibility scheme, so you can join the session by hand and
 plan household load around it.
@@ -33,12 +37,18 @@ early warning.
 
 ### HACS
 
-1. HACS → three-dot menu → **Custom repositories**.
-2. Add `https://github.com/badgerwithagun/ha-neso-dfs` with category
-   **Integration**.
-3. Install **NESO Demand Flexibility Service**, then restart Home Assistant.
-4. **Settings → Devices & services → Add integration → NESO Demand Flexibility
-   Service**.
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=badgerwithagun&repository=ha-neso-dfs&category=integration)
+
+That button opens this repository in HACS on your own Home Assistant. Install
+**NESO Demand Flexibility Service**, restart Home Assistant, then add the
+integration:
+
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=neso_dfs)
+
+Without the buttons: HACS → three-dot menu → **Custom repositories** → add
+`https://github.com/badgerwithagun/ha-neso-dfs` with category **Integration**;
+then **Settings → Devices & services → Add integration → NESO Demand Flexibility
+Service**.
 
 ### Manually
 
@@ -47,24 +57,24 @@ directory and restart.
 
 ## Configuration
 
-| Option | Default | What it is |
-| --- | --- | --- |
-| DFS unit ID | `HILD-10-Z10` | The unit to watch, `<PREFIX>-<NN>-Z<zone>`. The number after `Z` is the DFS zone. |
-| Registered DFS participant | `HILDEBRAND TECHNOLOGY LIMITED` | Checked against a requirement's eligible participants before the utilisation report is queried. |
-| Comparison unit ID | `OCTO-10-Z10` | Reported alongside for context. Leave empty to skip. |
+Setup asks two questions, both answered from dropdowns built out of NESO's own
+published data — there is nothing to type.
 
-The participant and comparison unit can be changed later under the integration's
-**Configure**. Everything but the unit ID is editable; add a second entry to
-watch another unit.
+1. **DFS zone.** NESO procures demand flexibility across twelve zones. Find
+   yours in NESO's
+   [`12_Zones_DFS.geojson`](https://www.neso.energy/data-portal/demand-flexibility)
+   (the `Region` property). Somerset, for example, is zone 10.
+2. **Provider.** The list shows only the providers that actually bid in that
+   zone, each with its unit ID — `HILDEBRAND TECHNOLOGY LIMITED (HILD-10-Z10)`
+   for Uswitch Reduce & Earn. You can also pick a second provider whose accepted
+   price is reported alongside for context.
 
-### Finding your zone and unit
+The comparison provider can be changed later under the integration's
+**Configure**. To watch a second provider or zone, add another entry.
 
-NESO procures DFS across twelve zones. Find yours in NESO's
-[`12_Zones_DFS.geojson`](https://www.neso.energy/data-portal/demand-flexibility)
-(the `Region` property), then look up your provider's unit in the
-[registered providers list](https://www.neso.energy/industry-information/balancing-services/demand-flexibility-service/approved-providers-list).
-Each provider has one unit per zone. Somerset, for example, is zone 10, so
-Hildebrand's unit there is `HILD-10-Z10`.
+Note that a unit ID cannot be guessed: the middle number is the provider's own
+index, not the zone. Zone 10 holds `HILD-10-Z10` but also `AXLE-01-Z10` and
+`INFI-14-Z10`, which is why the list is read from NESO rather than constructed.
 
 ## Alerting
 

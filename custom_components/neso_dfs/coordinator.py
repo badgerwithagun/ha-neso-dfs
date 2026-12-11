@@ -16,6 +16,7 @@ from .const import (
     CONF_COMPARISON_UNIT_ID,
     CONF_PARTICIPANT_NAME,
     CONF_UNIT_ID,
+    CONF_ZONE,
     DEFAULT_PARTICIPANT_NAME,
     DOMAIN,
     REQUIREMENT_TYPE_LIVE,
@@ -103,7 +104,7 @@ class NesoDfsCoordinator(DataUpdateCoordinator[NesoDfsData]):
             or entry.data.get(CONF_PARTICIPANT_NAME)
             or DEFAULT_PARTICIPANT_NAME
         )
-        self.zone = zone_of_unit(self.unit_id)
+        self.zone: int = entry.data.get(CONF_ZONE) or zone_of_unit(self.unit_id)
 
     async def _async_update_data(self) -> NesoDfsData:
         """Check for a requirement, then read accepted bids if there is one."""

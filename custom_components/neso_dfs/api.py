@@ -63,6 +63,18 @@ class NesoDataPortalClient:
         """
         return self._supports_date_filter
 
+    async def async_fetch_units(self) -> list[dict[str, Any]]:
+        """Return every distinct participant, unit and zone NESO has published.
+
+        Used at setup to offer the zones and providers that actually exist,
+        rather than asking for a unit id to be typed from memory.
+        """
+        return await self._async_request(
+            f'SELECT DISTINCT "Registered DFS Participant", "DFS Unit ID", "Zone" '
+            f'FROM "{RESOURCE_UTILISATION_REPORT}" '
+            f'ORDER BY "DFS Unit ID" ASC LIMIT {ROW_LIMIT}'
+        )
+
     async def async_fetch_service_requirements(self, from_date: date) -> list[dict[str, Any]]:
         """Return service requirement rows for ``from_date`` onwards."""
         return await self._async_fetch(

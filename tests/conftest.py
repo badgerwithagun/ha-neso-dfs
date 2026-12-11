@@ -15,6 +15,7 @@ from custom_components.neso_dfs.const import (
     CONF_COMPARISON_UNIT_ID,
     CONF_PARTICIPANT_NAME,
     CONF_UNIT_ID,
+    CONF_ZONE,
     DEFAULT_COMPARISON_UNIT_ID,
     DEFAULT_PARTICIPANT_NAME,
     DEFAULT_UNIT_ID,
@@ -26,6 +27,9 @@ FIXTURE_DIRECTORY = Path(__file__).parent / "fixtures"
 
 REQUIREMENT_URL = re.compile(r"api\.neso\.energy/.*3635fd80")
 UTILISATION_URL = re.compile(r"api\.neso\.energy/.*3ebf77d7")
+
+#: The unit catalogue is the only DISTINCT query, so it is matched on that.
+UNITS_URL = re.compile(r"api\.neso\.energy/.*DISTINCT")
 
 #: Mid-morning on an event day, before the 12:00 bid deadline is published.
 EVENT_DAY = "2026-12-08 10:00:00+00:00"
@@ -69,6 +73,7 @@ def config_entry() -> MockConfigEntry:
         data={
             CONF_UNIT_ID: DEFAULT_UNIT_ID,
             CONF_PARTICIPANT_NAME: DEFAULT_PARTICIPANT_NAME,
+            CONF_ZONE: 10,
             CONF_COMPARISON_UNIT_ID: DEFAULT_COMPARISON_UNIT_ID,
         },
     )
@@ -77,6 +82,7 @@ def config_entry() -> MockConfigEntry:
 @pytest.fixture
 def neso_api(aioclient_mock: Any) -> Any:
     """Serve the saved event-day responses for both NESO resources."""
+    aioclient_mock.get(UNITS_URL, json=load_response("units.json"))
     aioclient_mock.get(REQUIREMENT_URL, json=load_response("requirement_2026-12-08.json"))
     aioclient_mock.get(UTILISATION_URL, json=load_response("utilisation_2026-12-08.json"))
     return aioclient_mock

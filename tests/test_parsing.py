@@ -9,7 +9,6 @@ import pytest
 
 from custom_components.neso_dfs.model import NesoDataError
 from custom_components.neso_dfs.parsing import (
-    is_unit_id,
     parse_half_hour,
     parse_records,
     parse_service_requirement,
@@ -99,12 +98,10 @@ def test_an_unreadable_cap_list_is_reported() -> None:
 )
 def test_the_zone_comes_from_the_unit_id(unit_id: str, zone: int) -> None:
     assert zone_of_unit(unit_id) == zone
-    assert is_unit_id(unit_id)
 
 
 @pytest.mark.parametrize("unit_id", ["HILD-10", "hildebrand", "", "HILD-10-Z"])
 def test_a_malformed_unit_id_is_rejected(unit_id: str) -> None:
-    assert not is_unit_id(unit_id)
     with pytest.raises(NesoDataError):
         zone_of_unit(unit_id)
 

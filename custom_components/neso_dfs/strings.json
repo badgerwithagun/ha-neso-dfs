@@ -3,25 +3,27 @@
     "step": {
       "user": {
         "title": "NESO Demand Flexibility Service",
-        "description": "Watch one NESO DFS unit for accepted bids. The defaults follow Hildebrand Technology, which bids on behalf of Uswitch Reduce & Earn, in zone 10.",
+        "description": "NESO procures demand flexibility across twelve zones. Pick the one your home is in; NESO's 12_Zones_DFS.geojson maps postcodes to zone numbers.",
         "data": {
-          "unit_id": "DFS unit ID",
-          "participant_name": "Registered DFS participant",
-          "comparison_unit_id": "Comparison unit ID (optional)"
+          "zone": "DFS zone"
+        }
+      },
+      "provider": {
+        "title": "Provider to watch",
+        "description": "These providers bid into zone {zone}. Pick the one behind your flexibility scheme — Uswitch Reduce & Earn bids through Hildebrand Technology.",
+        "data": {
+          "unit_id": "Provider",
+          "comparison_unit_id": "Compare with"
         },
         "data_description": {
-          "unit_id": "The unit to alert on, such as HILD-10-Z10. The number after Z is the DFS zone.",
-          "participant_name": "Used to check that the participant may bid into a requirement before the utilisation report is queried.",
-          "comparison_unit_id": "Another unit whose accepted price is reported alongside, for context only. Leave empty to skip."
+          "unit_id": "An accepted bid from this provider's unit is what raises an alert.",
+          "comparison_unit_id": "A second provider whose accepted price is reported alongside, for context only."
         }
       }
     },
-    "error": {
-      "invalid_unit_id": "A DFS unit ID looks like HILD-10-Z10.",
-      "cannot_connect": "The NESO data portal could not be reached."
-    },
     "abort": {
-      "already_configured": "This DFS unit is already configured."
+      "already_configured": "This provider and zone are already configured.",
+      "cannot_connect": "The NESO data portal could not be reached, so the list of providers is unavailable. Try again shortly."
     }
   },
   "options": {
@@ -29,17 +31,15 @@
       "init": {
         "title": "NESO Demand Flexibility Service",
         "data": {
-          "participant_name": "Registered DFS participant",
-          "comparison_unit_id": "Comparison unit ID (optional)"
+          "comparison_unit_id": "Compare with"
         },
         "data_description": {
-          "participant_name": "Used to check that the participant may bid into a requirement before the utilisation report is queried.",
-          "comparison_unit_id": "Another unit whose accepted price is reported alongside, for context only. Leave empty to skip."
+          "comparison_unit_id": "A second provider in the same zone whose accepted price is reported alongside, for context only."
         }
       }
     },
-    "error": {
-      "invalid_unit_id": "A DFS unit ID looks like HILD-10-Z10."
+    "abort": {
+      "cannot_connect": "The NESO data portal could not be reached, so the list of providers is unavailable. Try again shortly."
     }
   },
   "entity": {

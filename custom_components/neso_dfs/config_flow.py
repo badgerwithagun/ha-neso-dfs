@@ -1,155 +1,192 @@
-"""Config and options flows for the NESO DFS integration."""
+"""Config and options flows for the NESO DFS integration.
+
+Both flows read the list of units NESO has published so the zone and the
+provider can be picked from what actually exists.
+"""
 
 from __future__ import annotations
 
 import logging
-from datetime import datetime
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import (
-    ConfigFlow,
-    ConfigFlowResult,
-    OptionsFlow,
-)
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 
 from .api import NesoApiError, NesoDataPortalClient
 from .const import (
     CONF_COMPARISON_UNIT_ID,
     CONF_PARTICIPANT_NAME,
     CONF_UNIT_ID,
-    DEFAULT_COMPARISON_UNIT_ID,
-    DEFAULT_PARTICIPANT_NAME,
+    CONF_ZONE,
     DEFAULT_UNIT_ID,
     DOMAIN,
 )
-from .parsing import GRID_ZONE, is_unit_id
+from .model import NesoDataError
+from .parsing import parse_records
+from .units import DfsUnit, parse_unit, unit_by_id, units_in_zone, zones_of
 
 _LOGGER = logging.getLogger(__name__)
 
+NONE = "none"
+
+
+async def async_fetch_catalogue(hass: Any) -> list[DfsUnit]:
+    """Return every unit NESO has published, or an empty list if unreadable."""
+    client = NesoDataPortalClient(async_get_clientsession(hass))
+    try:
+        return parse_records(await client.async_fetch_units(), parse_unit, "DFS unit")
+    except (NesoApiError, NesoDataError) as error:
+        _LOGGER.debug("Could not read the NESO unit list: %s", error)
+        return []
+
+
+def zone_selector(zones: list[int]) -> SelectSelector:
+    """Return a dropdown of the zones that have units."""
+    return SelectSelector(
+        SelectSelectorConfig(
+            options=[
+                SelectOptionDict(value=str(zone), label=f"Zone {zone}") for zone in zones
+            ],
+            mode=SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+def provider_selector(units: list[DfsUnit], *, optional: bool) -> SelectSelector:
+    """Return a dropdown of the providers with a unit in the chosen zone."""
+    options = [SelectOptionDict(value=unit.unit_id, label=unit.label) for unit in units]
+    if optional:
+        options.insert(0, SelectOptionDict(value=NONE, label="No comparison"))
+    return SelectSelector(
+        SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN)
+    )
+
 
 class NesoDfsConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Ask for the DFS unit to watch."""
+    """Pick a zone, then the provider to watch in it."""
 
     VERSION = 1
+
+    def __init__(self) -> None:
+        """Start with an empty catalogue and no zone chosen."""
+        self._catalogue: list[DfsUnit] = []
+        self._zone: int | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Collect and validate the unit configuration."""
-        errors: dict[str, str] = {}
+        """Choose the DFS zone."""
+        if not self._catalogue:
+            self._catalogue = await async_fetch_catalogue(self.hass)
+        if not self._catalogue:
+            return self.async_abort(reason="cannot_connect")
 
         if user_input is not None:
-            unit_id = user_input[CONF_UNIT_ID].strip().upper()
-            comparison_unit_id = (
-                (user_input.get(CONF_COMPARISON_UNIT_ID) or "").strip().upper()
-            )
+            self._zone = int(user_input[CONF_ZONE])
+            return await self.async_step_provider()
 
-            if not is_unit_id(unit_id):
-                errors[CONF_UNIT_ID] = "invalid_unit_id"
-            if comparison_unit_id and not is_unit_id(comparison_unit_id):
-                errors[CONF_COMPARISON_UNIT_ID] = "invalid_unit_id"
-
-            if not errors:
-                await self.async_set_unique_id(unit_id)
-                self._abort_if_unique_id_configured()
-
-                if not await self._async_endpoint_reachable():
-                    errors["base"] = "cannot_connect"
-
-            if not errors:
-                return self.async_create_entry(
-                    title=f"NESO DFS {unit_id}",
-                    data={
-                        CONF_UNIT_ID: unit_id,
-                        CONF_PARTICIPANT_NAME: user_input[CONF_PARTICIPANT_NAME].strip(),
-                        CONF_COMPARISON_UNIT_ID: comparison_unit_id,
-                    },
-                )
-
+        zones = zones_of(self._catalogue)
+        default_zone = unit_by_id(self._catalogue, DEFAULT_UNIT_ID)
         return self.async_show_form(
             step_id="user",
-            data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(
-                    {
-                        vol.Required(CONF_UNIT_ID, default=DEFAULT_UNIT_ID): str,
-                        vol.Required(
-                            CONF_PARTICIPANT_NAME, default=DEFAULT_PARTICIPANT_NAME
-                        ): str,
-                        vol.Optional(
-                            CONF_COMPARISON_UNIT_ID,
-                            default=DEFAULT_COMPARISON_UNIT_ID,
-                        ): str,
-                    }
-                ),
-                user_input,
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_ZONE,
+                        default=str(default_zone.zone) if default_zone else str(zones[0]),
+                    ): zone_selector(zones)
+                }
             ),
-            errors=errors,
         )
 
-    async def _async_endpoint_reachable(self) -> bool:
-        """Return whether the NESO data portal answers a requirement query."""
-        client = NesoDataPortalClient(async_get_clientsession(self.hass))
-        try:
-            await client.async_fetch_service_requirements(datetime.now(GRID_ZONE).date())
-        except NesoApiError as error:
-            _LOGGER.debug("NESO data portal unreachable during setup: %s", error)
-            return False
-        return True
+    async def async_step_provider(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the provider to watch, and optionally one to compare with."""
+        assert self._zone is not None
+        units = units_in_zone(self._catalogue, self._zone)
+
+        if user_input is not None:
+            unit = unit_by_id(units, user_input[CONF_UNIT_ID])
+            assert unit is not None
+            await self.async_set_unique_id(unit.unit_id)
+            self._abort_if_unique_id_configured()
+
+            comparison = user_input.get(CONF_COMPARISON_UNIT_ID, NONE)
+            return self.async_create_entry(
+                title=f"{unit.participant} (zone {unit.zone})",
+                data={
+                    CONF_UNIT_ID: unit.unit_id,
+                    CONF_PARTICIPANT_NAME: unit.participant,
+                    CONF_ZONE: unit.zone,
+                    CONF_COMPARISON_UNIT_ID: "" if comparison == NONE else comparison,
+                },
+            )
+
+        default = unit_by_id(units, DEFAULT_UNIT_ID) or units[0]
+        return self.async_show_form(
+            step_id="provider",
+            description_placeholders={"zone": str(self._zone)},
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_UNIT_ID, default=default.unit_id): provider_selector(
+                        units, optional=False
+                    ),
+                    vol.Optional(CONF_COMPARISON_UNIT_ID, default=NONE): provider_selector(
+                        units, optional=True
+                    ),
+                }
+            ),
+        )
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry: Any) -> OptionsFlow:
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         """Return the options flow for an existing entry."""
         return NesoDfsOptionsFlow()
 
 
 class NesoDfsOptionsFlow(OptionsFlow):
-    """Change the participant name and comparison unit after setup."""
+    """Change which provider is reported alongside for comparison."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Collect and validate the changed options."""
-        errors: dict[str, str] = {}
+        """Choose the comparison provider, from the entry's own zone."""
         entry = self.config_entry
+        watched = entry.data[CONF_UNIT_ID]
 
         if user_input is not None:
-            comparison_unit_id = (
-                (user_input.get(CONF_COMPARISON_UNIT_ID) or "").strip().upper()
+            comparison = user_input.get(CONF_COMPARISON_UNIT_ID, NONE)
+            return self.async_create_entry(
+                data={CONF_COMPARISON_UNIT_ID: "" if comparison == NONE else comparison}
             )
-            if comparison_unit_id and not is_unit_id(comparison_unit_id):
-                errors[CONF_COMPARISON_UNIT_ID] = "invalid_unit_id"
 
-            if not errors:
-                return self.async_create_entry(
-                    data={
-                        CONF_PARTICIPANT_NAME: user_input[CONF_PARTICIPANT_NAME].strip(),
-                        CONF_COMPARISON_UNIT_ID: comparison_unit_id,
-                    }
-                )
+        catalogue = await async_fetch_catalogue(self.hass)
+        if not catalogue:
+            return self.async_abort(reason="cannot_connect")
 
-        current = {**entry.data, **entry.options}
+        units = [
+            unit
+            for unit in units_in_zone(catalogue, entry.data[CONF_ZONE])
+            if unit.unit_id != watched
+        ]
+        current = {**entry.data, **entry.options}.get(CONF_COMPARISON_UNIT_ID) or NONE
         return self.async_show_form(
             step_id="init",
-            data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(
-                    {
-                        vol.Required(
-                            CONF_PARTICIPANT_NAME,
-                            default=current.get(
-                                CONF_PARTICIPANT_NAME, DEFAULT_PARTICIPANT_NAME
-                            ),
-                        ): str,
-                        vol.Optional(
-                            CONF_COMPARISON_UNIT_ID,
-                            default=current.get(CONF_COMPARISON_UNIT_ID, ""),
-                        ): str,
-                    }
-                ),
-                user_input,
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_COMPARISON_UNIT_ID, default=current): provider_selector(
+                        units, optional=True
+                    )
+                }
             ),
-            errors=errors,
         )
