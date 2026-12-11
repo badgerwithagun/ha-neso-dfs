@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import NesoDfsConfigEntry
-from .entity import NesoDfsEntity, NesoDfsTimedEntity
+from .entity import NesoDfsTimedEntity
 from .summary import direction_word, summarise_window
 
 PENCE_PER_KWH = "p/kWh"
@@ -52,8 +52,24 @@ async def async_setup_entry(
     )
 
 
-class NextSessionSensor(NesoDfsEntity, SensorEntity):
-    """Report when the next accepted session starts, and what it pays."""
+class NextSessionSensor(NesoDfsTimedEntity, SensorEntity):
+    """Report when the next accepted session starts, and what it pays.
+
+    The sensor moves on to the following session the moment one ends, rather
+    than waiting for the next poll, which may be a day away.
+    """
+
+    def transition_moments(self) -> Iterable[datetime]:
+        """Return every session boundary and every bid deadline ahead."""
+        data = self.coordinator.data
+        return [
+            *super().transition_moments(),
+            *(
+                requirement.bid_deadline
+                for requirement in data.requirements
+                if requirement.bid_deadline is not None
+            ),
+        ]
 
     @property
     def native_value(self) -> Any:

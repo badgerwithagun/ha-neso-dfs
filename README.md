@@ -43,6 +43,8 @@ early warning.
 
 ## Installation
 
+Requires Home Assistant 2025.3 or later.
+
 ### HACS
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=badgerwithagun&repository=ha-neso-dfs&category=integration)
@@ -137,6 +139,14 @@ non-zero cap in your zone to your participant, so quiet days cost one request.
 
 Alerted windows are remembered in Home Assistant's storage, so a restart does
 not re-alert. A failed or empty fetch never alerts.
+
+The first poll after you add the integration has nothing remembered yet, so
+expect one alert per session already published for today. That burst happens
+once.
+
+Sessions are built from NESO's local-time columns. On the autumn clock change a
+local time such as `01:00` happens twice and the earlier occurrence is taken.
+DFS sessions run in the evening peak, so this has yet to shift a session.
 
 ## Data source
 
