@@ -46,6 +46,7 @@ class DfsWindow:
     comparison_unit_id: str | None = None
     comparison_minimum_price_pence_per_kwh: float | None = None
     comparison_maximum_price_pence_per_kwh: float | None = None
+    half_hours: tuple[HalfHour, ...] = ()
 
     @property
     def identity(self) -> str:
@@ -67,6 +68,28 @@ class DfsWindow:
     def contains(self, moment: datetime) -> bool:
         """Return whether ``moment`` falls inside the window."""
         return self.start <= moment < self.end
+
+    def price_at(self, moment: datetime) -> float | None:
+        """Return the price of the half-hour ``moment`` falls in, if any.
+
+        A window's price changes every half-hour, so the rate being earned now
+        is not the window's minimum or maximum.
+        """
+        return next(
+            (
+                half_hour.price_pence_per_kwh
+                for half_hour in self.half_hours
+                if half_hour.start <= moment < half_hour.end
+            ),
+            None,
+        )
+
+    def boundaries(self) -> tuple[datetime, ...]:
+        """Return every moment at which this window's reported state changes."""
+        moments = {self.start, self.end}
+        for half_hour in self.half_hours:
+            moments.update((half_hour.start, half_hour.end))
+        return tuple(sorted(moments))
 
 
 @dataclass(frozen=True, slots=True)

@@ -66,6 +66,7 @@ def build_windows(
                     comparison_maximum_price_pence_per_kwh=(
                         max(comparison_prices) if comparison_prices else None
                     ),
+                    half_hours=tuple(run),
                 )
             )
 

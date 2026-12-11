@@ -44,13 +44,21 @@
   },
   "entity": {
     "sensor": {
-      "next_window": {
-        "name": "Next DFS window"
+      "next_session": {
+        "name": "Next session"
+      },
+      "current_rate": {
+        "name": "Current session rate"
       }
     },
     "binary_sensor": {
-      "window_active": {
-        "name": "DFS window active"
+      "session_in_progress": {
+        "name": "Session in progress"
+      }
+    },
+    "calendar": {
+      "sessions": {
+        "name": "Sessions"
       }
     }
   }

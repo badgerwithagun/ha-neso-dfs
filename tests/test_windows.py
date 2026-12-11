@@ -95,3 +95,26 @@ def test_a_window_knows_which_moments_it_covers() -> None:
     assert window.contains(datetime(2026, 12, 8, 16, 0, tzinfo=LONDON))
     assert window.contains(datetime(2026, 12, 8, 22, 59, tzinfo=LONDON))
     assert not window.contains(datetime(2026, 12, 8, 23, 0, tzinfo=LONDON))
+
+
+def test_a_window_knows_the_price_of_each_half_hour_it_covers() -> None:
+    window = build_windows(half_hours(), HILDEBRAND)[0]
+
+    assert window.price_at(datetime(2026, 12, 8, 16, 0, tzinfo=LONDON)) == pytest.approx(
+        25.647
+    )
+    assert window.price_at(datetime(2026, 12, 8, 16, 29, tzinfo=LONDON)) == window.price_at(
+        datetime(2026, 12, 8, 16, 0, tzinfo=LONDON)
+    )
+    assert window.price_at(datetime(2026, 12, 8, 15, 59, tzinfo=LONDON)) is None
+    assert window.price_at(datetime(2026, 12, 8, 23, 0, tzinfo=LONDON)) is None
+
+
+def test_a_windows_boundaries_are_every_half_hour_edge() -> None:
+    window = build_windows(half_hours(), HILDEBRAND)[0]
+
+    boundaries = window.boundaries()
+
+    assert boundaries[0] == window.start
+    assert boundaries[-1] == window.end
+    assert len(boundaries) == 15, "fourteen half-hours share thirteen inner edges"

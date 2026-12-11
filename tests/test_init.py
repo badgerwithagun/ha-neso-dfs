@@ -15,8 +15,10 @@ from pytest_homeassistant_custom_component.common import (
 
 from .conftest import EVENT_DAY, REQUIREMENT_URL, load_response
 
-SENSOR = "sensor.neso_dfs_hild_10_z10_next_dfs_window"
-BINARY_SENSOR = "binary_sensor.neso_dfs_hild_10_z10_dfs_window_active"
+SENSOR = "sensor.neso_dfs_hild_10_z10_next_session"
+RATE_SENSOR = "sensor.neso_dfs_hild_10_z10_current_session_rate"
+BINARY_SENSOR = "binary_sensor.neso_dfs_hild_10_z10_session_in_progress"
+CALENDAR = "calendar.neso_dfs_hild_10_z10_sessions"
 
 
 def requirement_calls(aioclient_mock) -> int:
@@ -31,7 +33,7 @@ async def setup_entry(hass: HomeAssistant, config_entry: MockConfigEntry) -> Non
     await hass.async_block_till_done()
 
 
-async def test_the_next_window_sensor_reports_the_window_and_its_prices(
+async def test_the_next_session_sensor_reports_the_session_and_its_prices(
     hass: HomeAssistant, config_entry: MockConfigEntry, neso_api, freezer
 ) -> None:
     freezer.move_to(EVENT_DAY)
@@ -50,7 +52,7 @@ async def test_the_next_window_sensor_reports_the_window_and_its_prices(
     assert state.attributes["zone"] == 10
 
 
-async def test_the_window_active_sensor_turns_on_when_the_window_starts(
+async def test_the_session_sensor_turns_on_when_the_session_starts(
     hass: HomeAssistant, config_entry: MockConfigEntry, neso_api, freezer
 ) -> None:
     freezer.move_to("2026-12-08 15:59:00+00:00")
@@ -65,7 +67,7 @@ async def test_the_window_active_sensor_turns_on_when_the_window_starts(
     assert hass.states.get(BINARY_SENSOR).attributes["action"] == "reduce"
 
 
-async def test_the_window_active_sensor_turns_off_when_the_window_ends(
+async def test_the_session_sensor_turns_off_when_the_session_ends(
     hass: HomeAssistant, config_entry: MockConfigEntry, neso_api, freezer
 ) -> None:
     freezer.move_to("2026-12-08 22:59:00+00:00")
@@ -78,7 +80,7 @@ async def test_the_window_active_sensor_turns_off_when_the_window_ends(
 
     assert hass.states.get(BINARY_SENSOR).state == STATE_OFF
     assert hass.states.get(BINARY_SENSOR).attributes == {
-        "friendly_name": "NESO DFS HILD-10-Z10 DFS window active"
+        "friendly_name": "NESO DFS HILD-10-Z10 Session in progress"
     }
 
 
@@ -149,7 +151,7 @@ async def test_changing_the_comparison_unit_reloads_the_entry(
     assert hass.states.get(SENSOR).attributes.get("comparison_unit_id") is None
 
 
-async def test_a_poll_outside_an_event_day_leaves_the_sensor_empty(
+async def test_a_poll_outside_an_event_day_leaves_the_sensors_empty(
     hass: HomeAssistant, config_entry: MockConfigEntry, aioclient_mock, freezer
 ) -> None:
     freezer.move_to("2026-12-09 10:00:00+00:00")
@@ -160,10 +162,10 @@ async def test_a_poll_outside_an_event_day_leaves_the_sensor_empty(
     state = hass.states.get(SENSOR)
     assert state.state == "unknown"
     assert state.attributes["requirement_open"] is False
-    assert state.attributes["window_count"] == 0
+    assert state.attributes["session_count"] == 0
 
 
-async def test_time_moves_on_without_a_known_window(
+async def test_time_moves_on_without_a_known_session(
     hass: HomeAssistant, config_entry: MockConfigEntry, aioclient_mock, freezer
 ) -> None:
     freezer.move_to("2026-12-09 10:00:00+00:00")

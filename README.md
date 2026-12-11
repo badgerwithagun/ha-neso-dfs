@@ -15,13 +15,21 @@ registered DFS participant and any of NESO's twelve zones.
 ## What it does
 
 Every poll reads NESO's public data portal and turns newly accepted half-hourly
-bids into windows:
+bids into sessions:
 
-- **`sensor.<name>_next_dfs_window`** — the start of the window in progress or
-  the next to come, with end, direction, price range and event ID as attributes.
-- **`binary_sensor.<name>_dfs_window_active`** — on for the duration of a window.
-- **`neso_dfs_new_window` event** — fired once per new window, and once more if a
-  later poll extends one. Turn this into a phone notification with an automation.
+| Entity | What it tells you |
+| --- | --- |
+| `calendar.<name>_sessions` | Upcoming sessions as calendar events, each carrying its expected rate of return. Put it on a dashboard to see the week at a glance. |
+| `sensor.<name>_next_session` | When the next session starts. Attributes carry its end, direction, price range, duration, event ID and the next bid deadline. |
+| `binary_sensor.<name>_session_in_progress` | On for the duration of a session. |
+| `sensor.<name>_current_session_rate` | What you are earning right now, in p/kWh. A session's price changes every half-hour, so this is neither its minimum nor its maximum. Unknown when no session is running. |
+
+Plus a **`neso_dfs_new_window` event**, fired once per new session and once more
+if a later poll extends one. Turn it into a phone notification with an
+automation.
+
+`<name>` is the device name, for example
+`sensor.neso_dfs_hild_10_z10_next_session`.
 
 The integration does **not** join sessions. Uswitch has no public API for that,
 and opting in is manual by design.
