@@ -155,9 +155,10 @@ real API:
 .venv/bin/python scripts/live_check.py --unit HILD-10-Z10 --days 7
 ```
 
-Brand images live in `brands/neso_dfs`. They are the files to submit to
+Brand images live in `custom_components/neso_dfs/brand`, where HACS looks for
+them. The same files are what you would submit to
 [home-assistant/brands](https://github.com/home-assistant/brands), which is where
-Home Assistant actually serves integration icons from.
+Home Assistant serves integration icons from once an integration is listed there.
 
 ## Related integrations
 
