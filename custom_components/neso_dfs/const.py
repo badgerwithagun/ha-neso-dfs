@@ -17,7 +17,7 @@ DEFAULT_COMPARISON_UNIT_ID: Final = "OCTO-10-Z10"
 
 EVENT_NEW_WINDOW: Final = f"{DOMAIN}_new_window"
 
-STORAGE_VERSION: Final = 1
+STORAGE_VERSION: Final = 2
 STORAGE_KEY_TEMPLATE: Final = f"{DOMAIN}.alerted_windows.{{entry_id}}"
 
 #: Timezone the NESO ``*_Local`` columns and the poll schedule are expressed in.

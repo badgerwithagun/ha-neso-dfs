@@ -10,9 +10,8 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_change
-from homeassistant.helpers.storage import Store
 
-from .alerter import WindowAlerter
+from .alerter import AlertStore, WindowAlerter
 from .api import NesoDataPortalClient
 from .const import (
     POLL_TIMES,
@@ -35,7 +34,7 @@ type NesoDfsConfigEntry = ConfigEntry[NesoDfsCoordinator]
 
 async def async_setup_entry(hass: HomeAssistant, entry: NesoDfsConfigEntry) -> bool:
     """Set up a DFS unit from a config entry."""
-    store: Store[dict] = Store(
+    store = AlertStore(
         hass, STORAGE_VERSION, STORAGE_KEY_TEMPLATE.format(entry_id=entry.entry_id)
     )
     alerter = WindowAlerter(hass, store)

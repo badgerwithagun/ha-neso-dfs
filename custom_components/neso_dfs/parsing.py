@@ -126,7 +126,9 @@ def parse_zonal_caps(raw: str | None) -> dict[int, float]:
 def _local_span(delivery_date: date, start: time, end: time) -> tuple[datetime, datetime]:
     """Return the aware start and end of a half-hour on ``delivery_date``.
 
-    A row ending at midnight ends on the following day.
+    A row ending at midnight ends on the following day. On the autumn clock
+    change a local time occurs twice; the earlier, summer-time occurrence is
+    taken.
     """
     start_at = datetime.combine(delivery_date, start, tzinfo=GRID_ZONE)
     end_at = datetime.combine(delivery_date, end, tzinfo=GRID_ZONE)

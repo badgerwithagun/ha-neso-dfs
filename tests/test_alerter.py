@@ -6,9 +6,8 @@ from dataclasses import replace
 from datetime import timedelta
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
 
-from custom_components.neso_dfs.alerter import WindowAlerter
+from custom_components.neso_dfs.alerter import AlertStore, WindowAlerter
 from custom_components.neso_dfs.const import STORAGE_VERSION
 from custom_components.neso_dfs.parsing import parse_half_hour
 from custom_components.neso_dfs.windows import build_windows
@@ -27,7 +26,7 @@ def saved_windows() -> list:
 
 async def alerter_for(hass: HomeAssistant) -> WindowAlerter:
     """Return an alerter sharing the test's storage key."""
-    alerter = WindowAlerter(hass, Store(hass, STORAGE_VERSION, STORAGE_KEY))
+    alerter = WindowAlerter(hass, AlertStore(hass, STORAGE_VERSION, STORAGE_KEY))
     await alerter.async_load()
     return alerter
 
@@ -110,5 +109,100 @@ async def test_nothing_is_announced_for_an_empty_poll(
     alerter = await alerter_for(hass)
 
     assert await alerter.async_announce([]) == []
+    await hass.async_block_till_done()
+    assert new_window_events == []
+
+
+async def test_a_session_that_gains_an_earlier_half_hour_is_an_update(
+    hass: HomeAssistant, new_window_events: list
+) -> None:
+    alerter = await alerter_for(hass)
+    [window] = saved_windows()
+    await alerter.async_announce([window])
+
+    started_earlier = replace(window, start=window.start - timedelta(minutes=30))
+    announced = await alerter.async_announce([started_earlier])
+    await hass.async_block_till_done()
+
+    assert announced == [started_earlier]
+    assert len(new_window_events) == 2
+    assert new_window_events[1].data["is_update"] is True
+
+
+async def test_filling_the_gap_between_two_sessions_alerts_once(
+    hass: HomeAssistant, new_window_events: list
+) -> None:
+    alerter = await alerter_for(hass)
+    [whole] = saved_windows()
+    first = replace(whole, end=whole.start + timedelta(hours=2))
+    second = replace(whole, start=whole.start + timedelta(hours=3))
+    await alerter.async_announce([first, second])
+    assert len(new_window_events) == 2
+
+    announced = await alerter.async_announce([whole])
+    await hass.async_block_till_done()
+
+    assert announced == [whole]
+    assert len(new_window_events) == 3
+    assert new_window_events[2].data["is_update"] is True
+
+
+async def test_a_separate_session_on_the_same_day_is_not_an_update(
+    hass: HomeAssistant, new_window_events: list
+) -> None:
+    alerter = await alerter_for(hass)
+    [window] = saved_windows()
+    await alerter.async_announce([window])
+
+    later = replace(
+        window, start=window.end + timedelta(hours=1), end=window.end + timedelta(hours=2)
+    )
+    await alerter.async_announce([later])
+    await hass.async_block_till_done()
+
+    assert len(new_window_events) == 2
+    assert new_window_events[1].data["is_update"] is False
+
+
+async def test_a_different_event_at_the_same_time_is_its_own_session(
+    hass: HomeAssistant, new_window_events: list
+) -> None:
+    alerter = await alerter_for(hass)
+    [window] = saved_windows()
+    await alerter.async_announce([window])
+
+    other_event = replace(window, event_id="999")
+    await alerter.async_announce([other_event])
+    await hass.async_block_till_done()
+
+    assert len(new_window_events) == 2
+    assert new_window_events[1].data["is_update"] is False
+
+
+async def test_sessions_alerted_under_the_old_storage_format_are_not_repeated(
+    hass: HomeAssistant, hass_storage: dict, new_window_events: list
+) -> None:
+    [window] = saved_windows()
+    hass_storage[STORAGE_KEY] = {
+        "version": 1,
+        "key": STORAGE_KEY,
+        "data": {
+            "windows": {
+                "|".join(
+                    (
+                        window.unit_id,
+                        window.delivery_date.isoformat(),
+                        window.event_id,
+                        window.direction,
+                        window.start.isoformat(),
+                    )
+                ): {"end": window.end.isoformat()}
+            }
+        },
+    }
+
+    alerter = await alerter_for(hass)
+
+    assert await alerter.async_announce([window]) == []
     await hass.async_block_till_done()
     assert new_window_events == []
