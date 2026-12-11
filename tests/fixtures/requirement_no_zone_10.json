@@ -1,0 +1,43 @@
+{
+  "success": true,
+  "result": {
+    "records": [
+      {
+        "Guaranteed Acceptance Price GBP per MWh": "0",
+        "Event Tag": "Energy",
+        "To_Local": "16:30",
+        "To_UTC": "16:30",
+        "Delivery Date": "2026-12-09",
+        "From_Local": "16:00",
+        "DFS Submission Time_Local": "09/12/2026 12:00",
+        "From_UTC": "16:00",
+        "Participant Bids Eligible": "CUB (UK) LTD,ENGIE POWER LIMITED,AXLE ENERGY LIMITED,GRIDIMP LIMITED,INFINIS LIMITED,EQUIWATT LIMITED,HILDEBRAND TECHNOLOGY LIMITED,OCTOPUS ENERGY LIMITED,DRAX ENERGY SOLUTIONS LIMITED,ELECTRYONE AI LIMITED,OAKTREE POWER LIMITED,Shuffle Energy Limited,U ENERGY GROUP LIMITED,Edgware Energy Limited,Electric Miles Limited,AmpVerve Ltd,Bryt Energy Limited,GRIDVOLT UK LIMITED,Goonhilly Limited,Sancton Hill Limited,St Breock Limited,South Sharpley Limited",
+        "Zonal Cap": "Z1:500,Z2:500,Z10:0",
+        "Service Requirement Type": "Live",
+        "Event Type": "Downwards",
+        "_id": 1,
+        "Service Requirement MW": 500,
+        "Dispatch Type": "All Participants",
+        "Event ID": "250"
+      },
+      {
+        "Guaranteed Acceptance Price GBP per MWh": "0",
+        "Event Tag": "Energy",
+        "To_Local": "16:30",
+        "To_UTC": "16:30",
+        "Delivery Date": "2026-12-09",
+        "From_Local": "16:00",
+        "DFS Submission Time_Local": "09/12/2026 12:00",
+        "From_UTC": "16:00",
+        "Participant Bids Eligible": "OCTOPUS ENERGY LIMITED",
+        "Zonal Cap": "Z10:500",
+        "Service Requirement Type": "Live",
+        "Event Type": "Downwards",
+        "_id": 2,
+        "Service Requirement MW": 500,
+        "Dispatch Type": "All Participants",
+        "Event ID": "251"
+      }
+    ]
+  }
+}

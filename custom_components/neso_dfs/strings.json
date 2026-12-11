@@ -1,0 +1,57 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "NESO Demand Flexibility Service",
+        "description": "Watch one NESO DFS unit for accepted bids. The defaults follow Hildebrand Technology, which bids on behalf of Uswitch Reduce & Earn, in zone 10.",
+        "data": {
+          "unit_id": "DFS unit ID",
+          "participant_name": "Registered DFS participant",
+          "comparison_unit_id": "Comparison unit ID (optional)"
+        },
+        "data_description": {
+          "unit_id": "The unit to alert on, such as HILD-10-Z10. The number after Z is the DFS zone.",
+          "participant_name": "Used to check that the participant may bid into a requirement before the utilisation report is queried.",
+          "comparison_unit_id": "Another unit whose accepted price is reported alongside, for context only. Leave empty to skip."
+        }
+      }
+    },
+    "error": {
+      "invalid_unit_id": "A DFS unit ID looks like HILD-10-Z10.",
+      "cannot_connect": "The NESO data portal could not be reached."
+    },
+    "abort": {
+      "already_configured": "This DFS unit is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "NESO Demand Flexibility Service",
+        "data": {
+          "participant_name": "Registered DFS participant",
+          "comparison_unit_id": "Comparison unit ID (optional)"
+        },
+        "data_description": {
+          "participant_name": "Used to check that the participant may bid into a requirement before the utilisation report is queried.",
+          "comparison_unit_id": "Another unit whose accepted price is reported alongside, for context only. Leave empty to skip."
+        }
+      }
+    },
+    "error": {
+      "invalid_unit_id": "A DFS unit ID looks like HILD-10-Z10."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "next_window": {
+        "name": "Next DFS window"
+      }
+    },
+    "binary_sensor": {
+      "window_active": {
+        "name": "DFS window active"
+      }
+    }
+  }
+}
