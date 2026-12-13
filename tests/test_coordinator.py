@@ -6,7 +6,7 @@ from aiohttp import ClientError
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.neso_dfs.const import CONF_PARTICIPANT_NAME
+from custom_components.neso_dfs.const import CONF_HISTORY_DAYS, CONF_PARTICIPANT_NAME
 
 from .conftest import (
     EVENT_DAY,
@@ -203,3 +203,43 @@ async def test_a_failure_reading_the_utilisation_report_fails_the_poll(
     config_entry.add_to_hass(hass)
 
     assert not await hass.config_entries.async_setup(config_entry.entry_id)
+
+
+async def test_history_backfills_past_sessions_without_alerting(
+    hass: HomeAssistant,
+    aioclient_mock,
+    new_window_events: list,
+    freezer,
+) -> None:
+    freezer.move_to("2026-12-11 10:00:00+00:00")
+    aioclient_mock.get(REQUIREMENT_URL, json=load_response("requirement_no_zone_10.json"))
+    aioclient_mock.get(UTILISATION_URL, json=load_response("utilisation_2026-12-08.json"))
+    entry = MockConfigEntry(
+        domain="neso_dfs",
+        data={"unit_id": "HILD-10-Z10"},
+        options={CONF_HISTORY_DAYS: 7},
+    )
+
+    coordinator = await setup_entry(hass, entry)
+
+    assert utilisation_calls(aioclient_mock) == 1
+    assert "2026-12-04" in str(aioclient_mock.mock_calls[-1][1])
+    assert len(coordinator.data.windows) == 1
+    assert new_window_events == []
+
+
+async def test_history_drops_sessions_older_than_the_window(
+    hass: HomeAssistant, aioclient_mock, freezer
+) -> None:
+    freezer.move_to("2026-12-11 10:00:00+00:00")
+    aioclient_mock.get(REQUIREMENT_URL, json=load_response("requirement_no_zone_10.json"))
+    aioclient_mock.get(UTILISATION_URL, json=load_response("utilisation_2026-12-08.json"))
+    entry = MockConfigEntry(
+        domain="neso_dfs",
+        data={"unit_id": "HILD-10-Z10"},
+        options={CONF_HISTORY_DAYS: 1},
+    )
+
+    coordinator = await setup_entry(hass, entry)
+
+    assert coordinator.data.windows == ()

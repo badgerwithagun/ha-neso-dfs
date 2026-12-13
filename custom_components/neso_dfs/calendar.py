@@ -36,8 +36,8 @@ async def async_setup_entry(
 class SessionsCalendar(NesoDfsTimedEntity, CalendarEntity):
     """Show each accepted session as a calendar event.
 
-    Only sessions from today onwards are held, because that is all the poller
-    asks NESO for.
+    How far back events reach is set by the history option, because that is
+    what the poller asks NESO for.
     """
 
     @property

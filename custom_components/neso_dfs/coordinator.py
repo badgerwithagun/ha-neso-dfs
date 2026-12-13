@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -14,9 +14,11 @@ from .alerter import WindowAlerter
 from .api import NesoApiError, NesoDataPortalClient
 from .const import (
     CONF_COMPARISON_UNIT_ID,
+    CONF_HISTORY_DAYS,
     CONF_PARTICIPANT_NAME,
     CONF_UNIT_ID,
     CONF_ZONE,
+    DEFAULT_HISTORY_DAYS,
     DEFAULT_PARTICIPANT_NAME,
     DOMAIN,
     REQUIREMENT_TYPE_LIVE,
@@ -105,10 +107,14 @@ class NesoDfsCoordinator(DataUpdateCoordinator[NesoDfsData]):
             or DEFAULT_PARTICIPANT_NAME
         )
         self.zone: int = entry.data.get(CONF_ZONE) or zone_of_unit(self.unit_id)
+        self.history_days: int = int(
+            entry.options.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS) or 0
+        )
 
     async def _async_update_data(self) -> NesoDfsData:
         """Check for a requirement, then read accepted bids if there is one."""
         today = datetime.now(GRID_ZONE).date()
+        since = today - timedelta(days=self.history_days)
         known = self.data or NesoDfsData()
 
         try:
@@ -123,7 +129,7 @@ class NesoDfsCoordinator(DataUpdateCoordinator[NesoDfsData]):
         except (NesoApiError, NesoDataError) as error:
             raise UpdateFailed(str(error)) from error
 
-        if not requirements:
+        if not requirements and not self.history_days:
             _LOGGER.debug(
                 "No live zone %s requirement open to %s; skipping the utilisation query",
                 self.zone,
@@ -131,7 +137,7 @@ class NesoDfsCoordinator(DataUpdateCoordinator[NesoDfsData]):
             )
             return NesoDfsData(
                 windows=tuple(
-                    window for window in known.windows if window.delivery_date >= today
+                    window for window in known.windows if window.delivery_date >= since
                 ),
                 requirements=(),
                 polled_utilisation=False,
@@ -146,17 +152,20 @@ class NesoDfsCoordinator(DataUpdateCoordinator[NesoDfsData]):
             half_hours = [
                 half_hour
                 for half_hour in parse_records(
-                    await self._client.async_fetch_utilisation(unit_ids, today),
+                    await self._client.async_fetch_utilisation(unit_ids, since),
                     parse_half_hour,
                     "utilisation report",
                 )
-                if half_hour.delivery_date >= today
+                if half_hour.delivery_date >= since
             ]
         except (NesoApiError, NesoDataError) as error:
             raise UpdateFailed(str(error)) from error
 
         windows = build_windows(half_hours, self.unit_id, self.comparison_unit_id)
-        await self._alerter.async_announce(windows)
+        # Backfilled sessions are history, not news, so they raise no alert.
+        await self._alerter.async_announce(
+            [window for window in windows if window.delivery_date >= today]
+        )
 
         return NesoDfsData(
             windows=tuple(windows),
