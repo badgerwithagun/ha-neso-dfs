@@ -19,7 +19,7 @@ bids into sessions:
 
 | Entity | What it tells you |
 | --- | --- |
-| `calendar.<name>_sessions` | Upcoming sessions as calendar events, each carrying its expected rate of return. Put it on a dashboard to see the week at a glance. |
+| `calendar.<name>_sessions` | Sessions as calendar events, each carrying its expected rate of return. Put it on a dashboard to see the week at a glance. Past sessions appear once the history option is set. |
 | `sensor.<name>_next_session` | When the next session starts. Attributes carry its end, direction, price range, duration, event ID and the next bid deadline. |
 | `binary_sensor.<name>_session_in_progress` | On for the duration of a session. |
 | `sensor.<name>_current_session_rate` | What you are earning right now, in p/kWh. A session's price changes every half-hour, so this is neither its minimum nor its maximum. Unknown when no session is running. |
@@ -80,7 +80,10 @@ published data — there is nothing to type.
    price is reported alongside for context.
 
 The comparison provider can be changed later under the integration's
-**Configure**. To watch a second provider or zone, add another entry.
+**Configure**, along with **Keep past sessions for**: the number of days of
+already-delivered sessions to fetch and show in the calendar. It defaults to
+zero, which keeps today onwards only. Backfilled sessions raise no alert. To
+watch a second provider or zone, add another entry.
 
 Note that a unit ID cannot be guessed: the middle number is the provider's own
 index, not the zone. Zone 10 holds `HILD-10-Z10` but also `AXLE-01-Z10` and

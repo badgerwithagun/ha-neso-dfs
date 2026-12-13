@@ -31,10 +31,12 @@
       "init": {
         "title": "NESO Demand Flexibility Service",
         "data": {
-          "comparison_unit_id": "Compare with"
+          "comparison_unit_id": "Compare with",
+          "history_days": "Keep past sessions for"
         },
         "data_description": {
-          "comparison_unit_id": "A second provider in the same zone whose accepted price is reported alongside, for context only."
+          "comparison_unit_id": "A second provider in the same zone whose accepted price is reported alongside, for context only.",
+          "history_days": "Days of already-delivered sessions to fetch and keep in the calendar. Zero keeps today onwards only. Past sessions raise no alert."
         }
       }
     },

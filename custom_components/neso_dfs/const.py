@@ -10,10 +10,17 @@ CONF_UNIT_ID: Final = "unit_id"
 CONF_ZONE: Final = "zone"
 CONF_PARTICIPANT_NAME: Final = "participant_name"
 CONF_COMPARISON_UNIT_ID: Final = "comparison_unit_id"
+CONF_HISTORY_DAYS: Final = "history_days"
 
 DEFAULT_UNIT_ID: Final = "HILD-10-Z10"
 DEFAULT_PARTICIPANT_NAME: Final = "HILDEBRAND TECHNOLOGY LIMITED"
 DEFAULT_COMPARISON_UNIT_ID: Final = "OCTO-10-Z10"
+
+#: Days of past sessions to keep in the calendar. Zero means today onwards only.
+DEFAULT_HISTORY_DAYS: Final = 0
+
+#: Upper bound on the history option.
+MAXIMUM_HISTORY_DAYS: Final = 365
 
 EVENT_NEW_WINDOW: Final = f"{DOMAIN}_new_window"
 

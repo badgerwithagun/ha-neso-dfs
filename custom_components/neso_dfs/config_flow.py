@@ -14,6 +14,9 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -23,11 +26,14 @@ from homeassistant.helpers.selector import (
 from .api import NesoApiError, NesoDataPortalClient
 from .const import (
     CONF_COMPARISON_UNIT_ID,
+    CONF_HISTORY_DAYS,
     CONF_PARTICIPANT_NAME,
     CONF_UNIT_ID,
     CONF_ZONE,
+    DEFAULT_HISTORY_DAYS,
     DEFAULT_UNIT_ID,
     DOMAIN,
+    MAXIMUM_HISTORY_DAYS,
 )
 from .model import NesoDataError
 from .parsing import parse_records
@@ -56,6 +62,19 @@ def zone_selector(zones: list[int]) -> SelectSelector:
                 SelectOptionDict(value=str(zone), label=f"Zone {zone}") for zone in zones
             ],
             mode=SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+def history_selector() -> NumberSelector:
+    """Return a box for how many days of past sessions to keep."""
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=0,
+            max=MAXIMUM_HISTORY_DAYS,
+            step=1,
+            unit_of_measurement="days",
+            mode=NumberSelectorMode.BOX,
         )
     )
 
@@ -155,7 +174,7 @@ class NesoDfsConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class NesoDfsOptionsFlow(OptionsFlow):
-    """Change which provider is reported alongside for comparison."""
+    """Change the comparison provider and how much history is kept."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -167,7 +186,12 @@ class NesoDfsOptionsFlow(OptionsFlow):
         if user_input is not None:
             comparison = user_input.get(CONF_COMPARISON_UNIT_ID, NONE)
             return self.async_create_entry(
-                data={CONF_COMPARISON_UNIT_ID: "" if comparison == NONE else comparison}
+                data={
+                    CONF_COMPARISON_UNIT_ID: "" if comparison == NONE else comparison,
+                    CONF_HISTORY_DAYS: int(
+                        user_input.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS)
+                    ),
+                }
             )
 
         catalogue = await async_fetch_catalogue(self.hass)
@@ -186,7 +210,11 @@ class NesoDfsOptionsFlow(OptionsFlow):
                 {
                     vol.Optional(CONF_COMPARISON_UNIT_ID, default=current): provider_selector(
                         units, optional=True
-                    )
+                    ),
+                    vol.Optional(
+                        CONF_HISTORY_DAYS,
+                        default=entry.options.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS),
+                    ): history_selector(),
                 }
             ),
         )
