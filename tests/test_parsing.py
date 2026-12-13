@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -41,6 +41,23 @@ def test_half_hour_ending_at_midnight_ends_on_the_next_day() -> None:
     last_of_the_day = parse_half_hour(record)
 
     assert last_of_the_day.end == datetime(2026, 12, 9, 0, 0, tzinfo=LONDON)
+
+
+def test_a_summer_half_hour_keeps_its_british_summer_time_offset() -> None:
+    """NESO's From_Local is the London clock, an hour ahead of From_UTC in summer."""
+    record = utilisation_records()[0] | {
+        "Delivery Date": "2026-04-14",
+        "From_Local": "20:00",
+        "To_Local": "20:30",
+        "From_UTC": "19:00",
+        "To_UTC": "19:30",
+    }
+
+    summer = parse_half_hour(record)
+
+    assert summer.start.utcoffset() == timedelta(hours=1)
+    assert summer.start.astimezone(UTC).strftime("%H:%M") == record["From_UTC"]
+    assert summer.end.astimezone(UTC).strftime("%H:%M") == record["To_UTC"]
 
 
 def test_a_renamed_column_is_reported_with_its_name() -> None:
