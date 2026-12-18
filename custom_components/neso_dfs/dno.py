@@ -18,6 +18,8 @@ from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
+from .geometry import Bounds, Polygon, bounds_of, polygon_contains, polygons_of
+
 _LOGGER = logging.getLogger(__name__)
 
 DATA_PORTAL_URL = "https://api.neso.energy/api/3/action/package_show"
@@ -31,16 +33,6 @@ REQUEST_TIMEOUT_SECONDS = 30
 
 #: The postcodes.io countries the GB DNO licence areas cover.
 GB_COUNTRIES = frozenset({"England", "Scotland", "Wales"})
-
-Point = tuple[float, float]
-
-#: A ring of OSGB eastings and northings.
-Ring = tuple[Point, ...]
-
-#: An outer ring followed by zero or more holes.
-Polygon = tuple[Ring, ...]
-
-Bounds = tuple[float, float, float, float]
 
 
 class DnoLookupError(Exception):
@@ -93,41 +85,7 @@ class LicenceArea:
         west, south, east, north = self.bounds
         if not (west <= easting <= east and south <= northing <= north):
             return False
-        return any(_polygon_contains(polygon, easting, northing) for polygon in self.polygons)
-
-
-def _ring_contains(ring: Ring, easting: float, northing: float) -> bool:
-    """Return whether the point is inside ``ring`` by counting crossings.
-
-    Casting a ray east from the point, an odd number of ring edges crosses it
-    exactly when the point is inside. The half-open ``>`` comparison treats a
-    point level with a vertex consistently.
-    """
-    inside = False
-    previous_easting, previous_northing = ring[-1]
-    for current_easting, current_northing in ring:
-        if (current_northing > northing) != (previous_northing > northing):
-            crossing = (previous_easting - current_easting) * (northing - current_northing) / (
-                previous_northing - current_northing
-            ) + current_easting
-            if easting < crossing:
-                inside = not inside
-        previous_easting, previous_northing = current_easting, current_northing
-    return inside
-
-
-def _polygon_contains(polygon: Polygon, easting: float, northing: float) -> bool:
-    """Return whether the point is inside the outer ring and outside the holes."""
-    return _ring_contains(polygon[0], easting, northing) and not any(
-        _ring_contains(hole, easting, northing) for hole in polygon[1:]
-    )
-
-
-def _bounds_of(polygons: Sequence[Polygon]) -> Bounds:
-    """Return the smallest box that holds every ring."""
-    eastings = [easting for polygon in polygons for ring in polygon for easting, _ in ring]
-    northings = [northing for polygon in polygons for ring in polygon for _, northing in ring]
-    return min(eastings), min(northings), max(eastings), max(northings)
+        return any(polygon_contains(polygon, easting, northing) for polygon in self.polygons)
 
 
 class DnoBoundaries:
@@ -160,7 +118,7 @@ def _area_from_feature(feature: dict[str, Any]) -> LicenceArea:
     """Return one GeoJSON feature as a licence area."""
     properties = feature.get("properties") or {}
     geometry = feature.get("geometry") or {}
-    polygons = _polygons_of(geometry)
+    polygons = polygons_of(geometry)
     if not polygons:
         raise DnoLookupError(f"NESO licence area {properties.get('ID')!r} has no polygons")
 
@@ -176,21 +134,7 @@ def _area_from_feature(feature: dict[str, Any]) -> LicenceArea:
         raise DnoLookupError(
             f"NESO licence area has an unexpected shape: {properties!r}"
         ) from error
-    return LicenceArea(network=network, polygons=polygons, bounds=_bounds_of(polygons))
-
-
-def _polygons_of(geometry: dict[str, Any]) -> tuple[Polygon, ...]:
-    """Return a Polygon or MultiPolygon geometry as polygons of rings."""
-    coordinates = geometry.get("coordinates") or []
-    if geometry.get("type") == "Polygon":
-        coordinates = [coordinates]
-    elif geometry.get("type") != "MultiPolygon":
-        return ()
-
-    return tuple(
-        tuple(tuple((float(x), float(y)) for x, y in ring) for ring in polygon)
-        for polygon in coordinates
-    )
+    return LicenceArea(network=network, polygons=polygons, bounds=bounds_of(polygons))
 
 
 def _geojson_url(package: dict[str, Any]) -> str:

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "NESO Demand Flexibility Service",
-        "description": "NESO procures demand flexibility across twelve zones. Pick the one your home is in; NESO's 12_Zones_DFS.geojson maps postcodes to zone numbers.",
+        "description": "NESO procures demand flexibility across twelve zones. {detected}",
         "data": {
           "zone": "DFS zone"
         }

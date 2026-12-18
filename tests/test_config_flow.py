@@ -16,7 +16,13 @@ from custom_components.neso_dfs.const import (
     DOMAIN,
 )
 
-from .conftest import REQUIREMENT_URL, UNITS_URL, UTILISATION_URL, load_response
+from .conftest import (
+    DFS_ZONES_URL,
+    REQUIREMENT_URL,
+    UNITS_URL,
+    UTILISATION_URL,
+    load_response,
+)
 
 HILDEBRAND = "HILD-10-Z10"
 OCTOPUS = "OCTO-10-Z10"
@@ -28,6 +34,15 @@ def units_offered(result: dict, field: str) -> list[str]:
     return [option["value"] for option in selector.config["options"]]
 
 
+def zone_default(result: dict) -> str:
+    """Return the zone the dropdown starts on."""
+    for schema in result["data_schema"].schema:
+        if getattr(schema, "schema", None) == CONF_ZONE:
+            default = schema.default
+            return default() if callable(default) else default
+    raise AssertionError("the zone dropdown has no default")
+
+
 async def start_flow(hass: HomeAssistant) -> dict:
     """Open the zone step of the config flow."""
     return await hass.config_entries.flow.async_init(
@@ -36,7 +51,7 @@ async def start_flow(hass: HomeAssistant) -> dict:
 
 
 async def test_the_zone_step_offers_every_zone_neso_procures(
-    hass: HomeAssistant, aioclient_mock
+    hass: HomeAssistant, aioclient_mock, zones_api
 ) -> None:
     aioclient_mock.get(UNITS_URL, json=load_response("units.json"))
 
@@ -47,7 +62,7 @@ async def test_the_zone_step_offers_every_zone_neso_procures(
 
 
 async def test_the_provider_step_offers_only_that_zones_providers(
-    hass: HomeAssistant, aioclient_mock
+    hass: HomeAssistant, aioclient_mock, zones_api
 ) -> None:
     aioclient_mock.get(UNITS_URL, json=load_response("units.json"))
     flow = await start_flow(hass)
@@ -62,7 +77,7 @@ async def test_the_provider_step_offers_only_that_zones_providers(
 
 
 async def test_the_comparison_dropdown_can_be_left_at_no_comparison(
-    hass: HomeAssistant, aioclient_mock
+    hass: HomeAssistant, aioclient_mock, zones_api
 ) -> None:
     aioclient_mock.get(UNITS_URL, json=load_response("units.json"))
     flow = await start_flow(hass)
@@ -80,7 +95,7 @@ async def test_the_comparison_dropdown_can_be_left_at_no_comparison(
 
 
 async def test_picking_a_zone_and_a_provider_creates_the_entry(
-    hass: HomeAssistant, aioclient_mock
+    hass: HomeAssistant, aioclient_mock, zones_api
 ) -> None:
     aioclient_mock.get(UNITS_URL, json=load_response("units.json"))
     flow = await start_flow(hass)
@@ -101,7 +116,7 @@ async def test_picking_a_zone_and_a_provider_creates_the_entry(
 
 
 async def test_the_participant_name_comes_from_neso_not_from_typing(
-    hass: HomeAssistant, aioclient_mock
+    hass: HomeAssistant, aioclient_mock, zones_api
 ) -> None:
     aioclient_mock.get(UNITS_URL, json=load_response("units.json"))
     flow = await start_flow(hass)
@@ -116,7 +131,7 @@ async def test_the_participant_name_comes_from_neso_not_from_typing(
 
 
 async def test_the_same_provider_and_zone_cannot_be_added_twice(
-    hass: HomeAssistant, config_entry: MockConfigEntry, aioclient_mock
+    hass: HomeAssistant, config_entry: MockConfigEntry, aioclient_mock, zones_api
 ) -> None:
     aioclient_mock.get(UNITS_URL, json=load_response("units.json"))
     config_entry.add_to_hass(hass)
@@ -129,6 +144,42 @@ async def test_the_same_provider_and_zone_cannot_be_added_twice(
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+
+
+async def test_the_zone_step_starts_on_the_zone_covering_the_home_location(
+    hass: HomeAssistant, aioclient_mock, zones_api
+) -> None:
+    aioclient_mock.get(UNITS_URL, json=load_response("units.json"))
+    hass.config.latitude = 52.0
+    hass.config.longitude = 0.0
+
+    result = await start_flow(hass)
+
+    assert zone_default(result) == "1"
+    assert "Zone 1 covers" in result["description_placeholders"]["detected"]
+
+
+async def test_the_zone_step_falls_back_when_the_home_location_is_in_no_zone(
+    hass: HomeAssistant, aioclient_mock, zones_api
+) -> None:
+    aioclient_mock.get(UNITS_URL, json=load_response("units.json"))
+    # The test harness puts HA in San Diego, well outside the fixture zones.
+    result = await start_flow(hass)
+
+    assert zone_default(result) == "10"
+    assert "does not fall in a zone" in result["description_placeholders"]["detected"]
+
+
+async def test_the_zone_step_still_shows_when_the_zones_file_cannot_be_read(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    aioclient_mock.get(UNITS_URL, json=load_response("units.json"))
+    aioclient_mock.get(DFS_ZONES_URL, status=503, text="unavailable")
+
+    result = await start_flow(hass)
+
+    assert result["step_id"] == "user"
+    assert zone_default(result) == "10"
 
 
 async def test_setup_stops_when_the_provider_list_cannot_be_read(

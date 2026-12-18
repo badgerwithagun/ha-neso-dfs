@@ -38,6 +38,7 @@ from .const import (
 from .model import NesoDataError
 from .parsing import parse_records
 from .units import DfsUnit, parse_unit, unit_by_id, units_in_zone, zones_of
+from .zones import DfsZoneError, async_fetch_zones
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,6 +53,29 @@ async def async_fetch_catalogue(hass: Any) -> list[DfsUnit]:
     except (NesoApiError, NesoDataError) as error:
         _LOGGER.debug("Could not read the NESO unit list: %s", error)
         return []
+
+
+async def async_detect_zone(hass: Any) -> int | None:
+    """Return the DFS zone covering Home Assistant's home location, if it can be told."""
+    try:
+        zones = await async_fetch_zones(async_get_clientsession(hass))
+        return zones.zone_at(hass.config.latitude, hass.config.longitude)
+    except DfsZoneError as error:
+        _LOGGER.debug("Could not tell the DFS zone from the home location: %s", error)
+        return None
+
+
+def detected_zone_sentence(zone: int | None) -> str:
+    """Return the sentence the zone step shows above the dropdown."""
+    if zone is None:
+        return (
+            "Home Assistant's home location does not fall in a zone, so pick the zone your "
+            "home is in from NESO's 12_Zones_DFS.geojson."
+        )
+    return (
+        f"Zone {zone} covers Home Assistant's home location, so it is already picked; "
+        "change it if that is wrong."
+    )
 
 
 def zone_selector(zones: list[int]) -> SelectSelector:
@@ -113,15 +137,25 @@ class NesoDfsConfigFlow(ConfigFlow, domain=DOMAIN):
             return await self.async_step_provider()
 
         zones = zones_of(self._catalogue)
+        detected = await async_detect_zone(self.hass)
+        if detected not in zones:
+            detected = None
         default_zone = unit_by_id(self._catalogue, DEFAULT_UNIT_ID)
+        default_zone_number = (
+            detected
+            if detected is not None
+            else default_zone.zone
+            if default_zone
+            else zones[0]
+        )
         return self.async_show_form(
             step_id="user",
+            description_placeholders={"detected": detected_zone_sentence(detected)},
             data_schema=vol.Schema(
                 {
-                    vol.Required(
-                        CONF_ZONE,
-                        default=str(default_zone.zone) if default_zone else str(zones[0]),
-                    ): zone_selector(zones)
+                    vol.Required(CONF_ZONE, default=str(default_zone_number)): zone_selector(
+                        zones
+                    )
                 }
             ),
         )

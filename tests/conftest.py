@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +40,9 @@ DNO_PACKAGE_URL = (
 )
 DNO_BOUNDARIES_URL = "https://api.neso.energy/dataset/new-boundaries.geojson"
 DNO_OLDER_BOUNDARIES_URL = "https://api.neso.energy/dataset/old-boundaries.geojson"
+
+#: NESO's "DFS 12 Zones GeoJson Map" download.
+DFS_ZONES_URL = "https://www.neso.energy/document/376656/download"
 
 #: Mid-morning on an event day, before the 12:00 bid deadline is published.
 EVENT_DAY = "2026-12-08 10:00:00+00:00"
@@ -101,6 +106,23 @@ def dno_api(aioclient_mock: Any) -> Any:
     """Serve the DNO licence-area package and its newest GeoJSON file."""
     aioclient_mock.get(DNO_PACKAGE_URL, json=load_response("dno_package.json"))
     aioclient_mock.get(DNO_BOUNDARIES_URL, json=load_response("dno_boundaries.json"))
+    return aioclient_mock
+
+
+def zones_download() -> bytes:
+    """Return the DFS zones as the zip NESO serves."""
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr(
+            "12_Zones_DFS.geojson", (FIXTURE_DIRECTORY / "dfs_zones.geojson").read_text()
+        )
+    return archive.getvalue()
+
+
+@pytest.fixture
+def zones_api(aioclient_mock: Any) -> Any:
+    """Serve NESO's zipped DFS zone polygons."""
+    aioclient_mock.get(DFS_ZONES_URL, content=zones_download())
     return aioclient_mock
 
 

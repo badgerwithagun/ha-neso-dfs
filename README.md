@@ -70,10 +70,13 @@ directory and restart.
 Setup asks two questions, both answered from dropdowns built out of NESO's own
 published data — there is nothing to type.
 
-1. **DFS zone.** NESO procures demand flexibility across twelve zones. Find
-   yours in NESO's
+1. **DFS zone.** NESO procures demand flexibility across twelve zones. The
+   zone covering Home Assistant's home location (**Settings → System → Home
+   location**) is worked out from NESO's
    [`12_Zones_DFS.geojson`](https://www.neso.energy/data-portal/demand-flexibility)
-   (the `Region` property). Somerset, for example, is zone 10.
+   and already picked in the dropdown; change it if it is wrong. When the home
+   location falls in none of the zones — or the file cannot be read — the
+   dropdown is left for you to choose from.
 2. **Provider.** The list shows only the providers that actually bid in that
    zone, each with its unit ID — `HILDEBRAND TECHNOLOGY LIMITED (HILD-10-Z10)`
    for Uswitch Reduce & Earn. You can also pick a second provider whose accepted
