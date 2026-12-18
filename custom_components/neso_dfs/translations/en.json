@@ -3,14 +3,14 @@
     "step": {
       "user": {
         "title": "NESO Demand Flexibility Service",
-        "description": "NESO procures demand flexibility across twelve zones. Pick the one your home is in; NESO's 12_Zones_DFS.geojson maps postcodes to zone numbers.",
+        "description": "Home Assistant's home location is not inside one of NESO's twelve DFS zones, so enter the postcode of the home; the zone is worked out from that postcode.",
         "data": {
-          "zone": "DFS zone"
+          "postcode": "Postcode"
         }
       },
       "provider": {
         "title": "Provider to watch",
-        "description": "These providers bid into zone {zone}. Pick the one behind your flexibility scheme — Uswitch Reduce & Earn bids through Hildebrand Technology.",
+        "description": "These providers bid into your home; zone {zone}. Pick the one behind your flexibility scheme — Uswitch Reduce & Earn bids through Hildebrand Technology.",
         "data": {
           "unit_id": "Provider",
           "comparison_unit_id": "Compare with"
@@ -24,6 +24,10 @@
     "abort": {
       "already_configured": "This provider and zone are already configured.",
       "cannot_connect": "The NESO data portal could not be reached, so the list of providers is unavailable. Try again shortly."
+    },
+    "error": {
+      "postcode_not_found": "That postcode could not be found. Check it and try again.",
+      "not_in_zone": "That postcode is not inside a DFS zone."
     }
   },
   "options": {
@@ -62,6 +66,12 @@
       "sessions": {
         "name": "Sessions"
       }
+    }
+  },
+  "services": {
+    "lookup_dno": {
+      "name": "Look up distribution network operator",
+      "description": "Find the GB distribution network operator that covers Home Assistant's home location. Returns the MPAN distributor ID (10-23), its GSP group, the operator, the licence area and the nearest postcode."
     }
   }
 }

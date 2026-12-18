@@ -113,6 +113,12 @@ class NesoDfsCoordinator(DataUpdateCoordinator[NesoDfsData]):
 
     async def _async_update_data(self) -> NesoDfsData:
         """Check for a requirement, then read accepted bids if there is one."""
+        _LOGGER.debug(
+            "Polling NESO DFS for unit %s (zone %s, comparison %s)",
+            self.unit_id,
+            self.zone,
+            self.comparison_unit_id or "none",
+        )
         today = datetime.now(GRID_ZONE).date()
         since = today - timedelta(days=self.history_days)
         known = self.data or NesoDfsData()
@@ -127,6 +133,7 @@ class NesoDfsCoordinator(DataUpdateCoordinator[NesoDfsData]):
                 today,
             )
         except (NesoApiError, NesoDataError) as error:
+            _LOGGER.warning("Could not read NESO service requirements: %s", error)
             raise UpdateFailed(str(error)) from error
 
         if not requirements and not self.history_days:
@@ -159,9 +166,16 @@ class NesoDfsCoordinator(DataUpdateCoordinator[NesoDfsData]):
                 if half_hour.delivery_date >= since
             ]
         except (NesoApiError, NesoDataError) as error:
+            _LOGGER.warning("Could not read the NESO utilisation report: %s", error)
             raise UpdateFailed(str(error)) from error
 
         windows = build_windows(half_hours, self.unit_id, self.comparison_unit_id)
+        _LOGGER.debug(
+            "Read %d half-hours for unit %s; %d session(s) built",
+            len(half_hours),
+            self.unit_id,
+            len(windows),
+        )
         # Backfilled sessions are history, not news, so they raise no alert.
         await self._alerter.async_announce(
             [window for window in windows if window.delivery_date >= today]

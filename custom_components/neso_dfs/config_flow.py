@@ -1,7 +1,9 @@
 """Config and options flows for the NESO DFS integration.
 
-Both flows read the list of units NESO has published so the zone and the
-provider can be picked from what actually exists.
+The config flow works the DFS zone out from Home Assistant's home location, so
+setup asks only for the provider. When the home location falls in no zone it
+asks for the postcode of the home instead. Both flows read the list of units
+NESO has published so the provider can be picked from what actually exists.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from .const import (
     CONF_COMPARISON_UNIT_ID,
     CONF_HISTORY_DAYS,
     CONF_PARTICIPANT_NAME,
+    CONF_POSTCODE,
     CONF_UNIT_ID,
     CONF_ZONE,
     DEFAULT_HISTORY_DAYS,
@@ -38,6 +41,12 @@ from .const import (
 from .model import NesoDataError
 from .parsing import parse_records
 from .units import DfsUnit, parse_unit, unit_by_id, units_in_zone, zones_of
+from .zones import (
+    DfsZoneError,
+    DfsZones,
+    async_fetch_position,
+    async_fetch_zones,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,18 +61,6 @@ async def async_fetch_catalogue(hass: Any) -> list[DfsUnit]:
     except (NesoApiError, NesoDataError) as error:
         _LOGGER.debug("Could not read the NESO unit list: %s", error)
         return []
-
-
-def zone_selector(zones: list[int]) -> SelectSelector:
-    """Return a dropdown of the zones that have units."""
-    return SelectSelector(
-        SelectSelectorConfig(
-            options=[
-                SelectOptionDict(value=str(zone), label=f"Zone {zone}") for zone in zones
-            ],
-            mode=SelectSelectorMode.DROPDOWN,
-        )
-    )
 
 
 def history_selector() -> NumberSelector:
@@ -90,40 +87,91 @@ def provider_selector(units: list[DfsUnit], *, optional: bool) -> SelectSelector
 
 
 class NesoDfsConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Pick a zone, then the provider to watch in it."""
+    """Find the zone from the home location, then pick the provider to watch in it."""
 
     VERSION = 1
 
     def __init__(self) -> None:
-        """Start with an empty catalogue and no zone chosen."""
+        """Start with an empty catalogue, no zone polygons and no zone chosen."""
         self._catalogue: list[DfsUnit] = []
+        self._zones: DfsZones | None = None
         self._zone: int | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Choose the DFS zone."""
+        """Work out the zone from the home location, asking for a postcode if it cannot."""
         if not self._catalogue:
             self._catalogue = await async_fetch_catalogue(self.hass)
         if not self._catalogue:
             return self.async_abort(reason="cannot_connect")
 
-        if user_input is not None:
-            self._zone = int(user_input[CONF_ZONE])
-            return await self.async_step_provider()
-
+        session = async_get_clientsession(self.hass)
+        if self._zones is None:
+            try:
+                self._zones = await async_fetch_zones(session)
+            except DfsZoneError as error:
+                _LOGGER.debug("Could not read the DFS zones file: %s", error)
+                return self.async_abort(reason="cannot_connect")
         zones = zones_of(self._catalogue)
-        default_zone = unit_by_id(self._catalogue, DEFAULT_UNIT_ID)
+
+        if user_input is not None:
+            return await self._async_step_postcode(session, user_input[CONF_POSTCODE], zones)
+
+        try:
+            zone = self._zones.zone_at(
+                latitude=self.hass.config.latitude,
+                longitude=self.hass.config.longitude,
+            )
+        except DfsZoneError as error:
+            _LOGGER.debug("Home location is in no DFS zone: %s", error)
+        else:
+            if zone in zones:
+                _LOGGER.debug(
+                    "Home location (%s, %s) is in DFS zone %s",
+                    self.hass.config.latitude,
+                    self.hass.config.longitude,
+                    zone,
+                )
+                self._zone = zone
+                return await self.async_step_provider()
+
+        return self._show_postcode_form()
+
+    async def _async_step_postcode(
+        self, session: Any, postcode: str, zones: list[int]
+    ) -> ConfigFlowResult:
+        """Place the postcode the user entered in a zone."""
+        assert self._zones is not None
+        try:
+            latitude, longitude = await async_fetch_position(session, postcode)
+        except DfsZoneError:
+            _LOGGER.debug("Postcode %s could not be resolved", postcode)
+            error = "postcode_not_found"
+        else:
+            try:
+                zone = self._zones.zone_at(latitude=latitude, longitude=longitude)
+            except DfsZoneError:
+                _LOGGER.debug(
+                    "Postcode %s (%s, %s) is in no DFS zone", postcode, latitude, longitude
+                )
+                error = "not_in_zone"
+            else:
+                if zone in zones:
+                    _LOGGER.debug("Postcode %s resolves to DFS zone %s", postcode, zone)
+                    self._zone = zone
+                    return await self.async_step_provider()
+                error = "not_in_zone"
+        return self._show_postcode_form({CONF_POSTCODE: error}, postcode)
+
+    def _show_postcode_form(
+        self, errors: dict[str, str] | None = None, postcode: str = ""
+    ) -> ConfigFlowResult:
+        """Ask for the postcode of the home when the home location gives no zone."""
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_ZONE,
-                        default=str(default_zone.zone) if default_zone else str(zones[0]),
-                    ): zone_selector(zones)
-                }
-            ),
+            errors=errors or {},
+            data_schema=vol.Schema({vol.Required(CONF_POSTCODE, default=postcode): str}),
         )
 
     async def async_step_provider(
@@ -140,6 +188,12 @@ class NesoDfsConfigFlow(ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_configured()
 
             comparison = user_input.get(CONF_COMPARISON_UNIT_ID, NONE)
+            _LOGGER.info(
+                "Adding NESO DFS for %s (zone %s, unit %s)",
+                unit.participant,
+                unit.zone,
+                unit.unit_id,
+            )
             return self.async_create_entry(
                 title=f"{unit.participant} (zone {unit.zone})",
                 data={
@@ -185,12 +239,17 @@ class NesoDfsOptionsFlow(OptionsFlow):
 
         if user_input is not None:
             comparison = user_input.get(CONF_COMPARISON_UNIT_ID, NONE)
+            history_days = int(user_input.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS))
+            _LOGGER.info(
+                "Options changed for %s: comparison %s, history %d day(s)",
+                watched,
+                comparison if comparison != NONE else "none",
+                history_days,
+            )
             return self.async_create_entry(
                 data={
                     CONF_COMPARISON_UNIT_ID: "" if comparison == NONE else comparison,
-                    CONF_HISTORY_DAYS: int(
-                        user_input.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS)
-                    ),
+                    CONF_HISTORY_DAYS: history_days,
                 }
             )
 
