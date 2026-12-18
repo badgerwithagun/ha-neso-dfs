@@ -1,7 +1,9 @@
 """Config and options flows for the NESO DFS integration.
 
-Both flows read the list of units NESO has published so the zone and the
-provider can be picked from what actually exists.
+The config flow works the DFS zone out from Home Assistant's home location, so
+setup asks only for the provider. When the home location falls in no zone it
+asks for the postcode of the home instead. Both flows read the list of units
+NESO has published so the provider can be picked from what actually exists.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from .const import (
     CONF_COMPARISON_UNIT_ID,
     CONF_HISTORY_DAYS,
     CONF_PARTICIPANT_NAME,
+    CONF_POSTCODE,
     CONF_UNIT_ID,
     CONF_ZONE,
     DEFAULT_HISTORY_DAYS,
@@ -38,7 +41,12 @@ from .const import (
 from .model import NesoDataError
 from .parsing import parse_records
 from .units import DfsUnit, parse_unit, unit_by_id, units_in_zone, zones_of
-from .zones import DfsZoneError, async_fetch_zones
+from .zones import (
+    DfsZoneError,
+    DfsZones,
+    async_fetch_position,
+    async_fetch_zones,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -53,41 +61,6 @@ async def async_fetch_catalogue(hass: Any) -> list[DfsUnit]:
     except (NesoApiError, NesoDataError) as error:
         _LOGGER.debug("Could not read the NESO unit list: %s", error)
         return []
-
-
-async def async_detect_zone(hass: Any) -> int | None:
-    """Return the DFS zone covering Home Assistant's home location, if it can be told."""
-    try:
-        zones = await async_fetch_zones(async_get_clientsession(hass))
-        return zones.zone_at(hass.config.latitude, hass.config.longitude)
-    except DfsZoneError as error:
-        _LOGGER.debug("Could not tell the DFS zone from the home location: %s", error)
-        return None
-
-
-def detected_zone_sentence(zone: int | None) -> str:
-    """Return the sentence the zone step shows above the dropdown."""
-    if zone is None:
-        return (
-            "Home Assistant's home location does not fall in a zone, so pick the zone your "
-            "home is in from NESO's 12_Zones_DFS.geojson."
-        )
-    return (
-        f"Zone {zone} covers Home Assistant's home location, so it is already picked; "
-        "change it if that is wrong."
-    )
-
-
-def zone_selector(zones: list[int]) -> SelectSelector:
-    """Return a dropdown of the zones that have units."""
-    return SelectSelector(
-        SelectSelectorConfig(
-            options=[
-                SelectOptionDict(value=str(zone), label=f"Zone {zone}") for zone in zones
-            ],
-            mode=SelectSelectorMode.DROPDOWN,
-        )
-    )
 
 
 def history_selector() -> NumberSelector:
@@ -114,50 +87,80 @@ def provider_selector(units: list[DfsUnit], *, optional: bool) -> SelectSelector
 
 
 class NesoDfsConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Pick a zone, then the provider to watch in it."""
+    """Find the zone from the home location, then pick the provider to watch in it."""
 
     VERSION = 1
 
     def __init__(self) -> None:
-        """Start with an empty catalogue and no zone chosen."""
+        """Start with an empty catalogue, no zone polygons and no zone chosen."""
         self._catalogue: list[DfsUnit] = []
+        self._zones: DfsZones | None = None
         self._zone: int | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Choose the DFS zone."""
+        """Work out the zone from the home location, asking for a postcode if it cannot."""
         if not self._catalogue:
             self._catalogue = await async_fetch_catalogue(self.hass)
         if not self._catalogue:
             return self.async_abort(reason="cannot_connect")
 
-        if user_input is not None:
-            self._zone = int(user_input[CONF_ZONE])
-            return await self.async_step_provider()
-
+        session = async_get_clientsession(self.hass)
+        if self._zones is None:
+            try:
+                self._zones = await async_fetch_zones(session)
+            except DfsZoneError as error:
+                _LOGGER.debug("Could not read the DFS zones file: %s", error)
+                return self.async_abort(reason="cannot_connect")
         zones = zones_of(self._catalogue)
-        detected = await async_detect_zone(self.hass)
-        if detected not in zones:
-            detected = None
-        default_zone = unit_by_id(self._catalogue, DEFAULT_UNIT_ID)
-        default_zone_number = (
-            detected
-            if detected is not None
-            else default_zone.zone
-            if default_zone
-            else zones[0]
-        )
+
+        if user_input is not None:
+            return await self._async_step_postcode(session, user_input[CONF_POSTCODE], zones)
+
+        try:
+            zone = self._zones.zone_at(
+                latitude=self.hass.config.latitude,
+                longitude=self.hass.config.longitude,
+            )
+        except DfsZoneError as error:
+            _LOGGER.debug("Home location is in no DFS zone: %s", error)
+        else:
+            if zone in zones:
+                self._zone = zone
+                return await self.async_step_provider()
+
+        return self._show_postcode_form()
+
+    async def _async_step_postcode(
+        self, session: Any, postcode: str, zones: list[int]
+    ) -> ConfigFlowResult:
+        """Place the postcode the user entered in a zone."""
+        assert self._zones is not None
+        try:
+            latitude, longitude = await async_fetch_position(session, postcode)
+        except DfsZoneError:
+            error = "postcode_not_found"
+        else:
+            try:
+                zone = self._zones.zone_at(latitude=latitude, longitude=longitude)
+            except DfsZoneError:
+                error = "not_in_zone"
+            else:
+                if zone in zones:
+                    self._zone = zone
+                    return await self.async_step_provider()
+                error = "not_in_zone"
+        return self._show_postcode_form({CONF_POSTCODE: error}, postcode)
+
+    def _show_postcode_form(
+        self, errors: dict[str, str] | None = None, postcode: str = ""
+    ) -> ConfigFlowResult:
+        """Ask for the postcode of the home when the home location gives no zone."""
         return self.async_show_form(
             step_id="user",
-            description_placeholders={"detected": detected_zone_sentence(detected)},
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_ZONE, default=str(default_zone_number)): zone_selector(
-                        zones
-                    )
-                }
-            ),
+            errors=errors or {},
+            data_schema=vol.Schema({vol.Required(CONF_POSTCODE, default=postcode): str}),
         )
 
     async def async_step_provider(

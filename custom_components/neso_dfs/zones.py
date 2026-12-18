@@ -28,12 +28,20 @@ DFS_ZONES_URL = "https://www.neso.energy/document/376656/download"
 
 REQUEST_TIMEOUT_SECONDS = 30
 
+#: postcodes.io turns a postcode into its centroid; only the fallback asks
+#: for one, when the home location is in no zone.
+POSTCODE_URL = "https://api.postcodes.io/postcodes/{postcode}"
+
 #: www.neso.energy refuses a bare aiohttp user agent with HTTP 403.
 HEADERS = {"User-Agent": "HomeAssistant"}
 
 
 class DfsZoneError(Exception):
     """Raised when a position cannot be resolved to a single DFS zone."""
+
+
+class PostcodeError(DfsZoneError):
+    """Raised when a postcode cannot be turned into a position."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,6 +107,40 @@ def _area_from_feature(feature: dict[str, Any]) -> ZoneArea:
     except (KeyError, TypeError, ValueError) as error:
         raise DfsZoneError(f"NESO DFS zone has an unexpected shape: {properties!r}") from error
     return ZoneArea(zone=zone, polygons=polygons, bounds=bounds_of(polygons))
+
+
+def normalise_postcode(postcode: str) -> str:
+    """Return the postcode the way postcodes.io wants it: no spaces, upper case."""
+    return "".join(postcode.split()).upper()
+
+
+async def async_fetch_position(session: ClientSession, postcode: str) -> tuple[float, float]:
+    """Return the latitude and longitude of a postcode, or raise PostcodeError."""
+    cleaned = normalise_postcode(postcode)
+    if not cleaned:
+        raise PostcodeError("No postcode was entered")
+    try:
+        async with session.get(
+            POSTCODE_URL.format(postcode=cleaned),
+            timeout=ClientTimeout(total=REQUEST_TIMEOUT_SECONDS),
+        ) as response:
+            if response.status == 404:
+                raise PostcodeError(f"Postcode {postcode.strip()!r} was not found")
+            if response.status != 200:
+                raise PostcodeError(f"postcodes.io returned HTTP {response.status}")
+            payload = await response.json()
+    except (ClientError, TimeoutError) as error:
+        raise PostcodeError(
+            f"Could not look up postcode {postcode.strip()!r}: {error}"
+        ) from error
+
+    try:
+        result = payload["result"]
+        return float(result["latitude"]), float(result["longitude"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise PostcodeError(
+            f"postcodes.io gave no position for {postcode.strip()!r}"
+        ) from error
 
 
 async def async_fetch_zones(session: ClientSession) -> DfsZones:

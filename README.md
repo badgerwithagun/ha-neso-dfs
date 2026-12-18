@@ -67,20 +67,18 @@ directory and restart.
 
 ## Configuration
 
-Setup asks two questions, both answered from dropdowns built out of NESO's own
-published data — there is nothing to type.
+Setup asks one question, from a dropdown built out of NESO's own published
+data: **Provider to watch**. The list shows only the providers that actually
+bid in your zone, each with its unit ID — `HILDEBRAND TECHNOLOGY LIMITED
+(HILD-10-Z10)` for Uswitch Reduce & Earn. You can also pick a second provider
+whose accepted price is reported alongside for context.
 
-1. **DFS zone.** NESO procures demand flexibility across twelve zones. The
-   zone covering Home Assistant's home location (**Settings → System → Home
-   location**) is worked out from NESO's
-   [`12_Zones_DFS.geojson`](https://www.neso.energy/data-portal/demand-flexibility)
-   and already picked in the dropdown; change it if it is wrong. When the home
-   location falls in none of the zones — or the file cannot be read — the
-   dropdown is left for you to choose from.
-2. **Provider.** The list shows only the providers that actually bid in that
-   zone, each with its unit ID — `HILDEBRAND TECHNOLOGY LIMITED (HILD-10-Z10)`
-   for Uswitch Reduce & Earn. You can also pick a second provider whose accepted
-   price is reported alongside for context.
+The zone is not asked for. It is the zone covering Home Assistant's home
+location (**Settings → System → Home location**), worked out from NESO's
+[`12_Zones_DFS.geojson`](https://www.neso.energy/data-portal/demand-flexibility)
+polygons, and the provider step says so: "These providers bid into your home
+zone (zone 10)…". When the home location falls in none of the zones, setup
+asks for the postcode of the home instead and resolves that to its zone.
 
 The comparison provider can be changed later under the integration's
 **Configure**, along with **Keep past sessions for**: the number of days of
@@ -127,7 +125,8 @@ postcodes are reported rather than guessed at. On an independent network an
 MPAN carries the IDNO's own distributor id; the lookup reports the regional DNO
 whose licence area the property sits in. Note too that the DNO is not the DFS
 zone: the twelve zones follow transmission constraints and cut across the
-licence areas, so this does not replace picking your zone at setup.
+licence areas, so setup takes the zone from the twelve-zone file, never from
+these licence areas.
 
 ## Alerting
 

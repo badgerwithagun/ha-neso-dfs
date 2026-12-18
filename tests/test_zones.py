@@ -1,4 +1,4 @@
-"""Resolving a position to its Demand Flexibility Service zone."""
+"""Resolving a position, or a postcode, to its Demand Flexibility Service zone."""
 
 from __future__ import annotations
 
@@ -10,15 +10,19 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from custom_components.neso_dfs.zones import (
+    POSTCODE_URL,
     DfsZoneError,
     DfsZones,
+    PostcodeError,
+    async_fetch_position,
     async_fetch_zones,
+    normalise_postcode,
 )
 
 from .conftest import DFS_ZONES_URL, load_response
 
-#: The fixture puts zone 1 at longitude -1..1 and zone 2 at longitude 1..3,
-#: both latitude 51..53.
+#: The fixture puts zone 1 at longitude -1..1, zone 2 at longitude 1..3 and
+#: zone 10 at longitude 3..5, all latitude 51..53.
 
 
 def zones() -> DfsZones:
@@ -98,3 +102,40 @@ async def test_a_server_error_on_the_zones_download_is_reported(
 
     with pytest.raises(DfsZoneError, match="503"):
         await async_fetch_zones(async_get_clientsession(hass))
+
+
+def test_a_postcode_is_stripped_of_spaces_and_case() -> None:
+    assert normalise_postcode(" sw1a 1aa ") == "SW1A1AA"
+
+
+async def test_a_postcode_resolves_to_its_position(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    aioclient_mock.get(
+        POSTCODE_URL.format(postcode="SW1A1AA"),
+        json={"status": 200, "result": {"latitude": 51.501, "longitude": -0.141}},
+    )
+
+    position = await async_fetch_position(async_get_clientsession(hass), "SW1A 1AA")
+
+    assert position == (51.501, -0.141)
+
+
+async def test_an_unknown_postcode_is_reported(hass: HomeAssistant, aioclient_mock) -> None:
+    aioclient_mock.get(
+        POSTCODE_URL.format(postcode="ZZ999ZZ"), status=404, json={"status": 404}
+    )
+
+    with pytest.raises(PostcodeError, match="not found"):
+        await async_fetch_position(async_get_clientsession(hass), "ZZ99 9ZZ")
+
+
+async def test_a_postcode_reply_without_a_position_is_reported(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    aioclient_mock.get(
+        POSTCODE_URL.format(postcode="SW1A1AA"), json={"status": 200, "result": {}}
+    )
+
+    with pytest.raises(PostcodeError, match="no position"):
+        await async_fetch_position(async_get_clientsession(hass), "SW1A 1AA")
