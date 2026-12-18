@@ -1,0 +1,40 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": 12,
+        "Name": "_C",
+        "DNO": "UKPN",
+        "Area": "London",
+        "DNO_Full": "UK Power Networks"
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [[0, 0], [100, 0], [100, 100], [0, 100], [0, 0]],
+            [[40, 40], [60, 40], [60, 60], [40, 60], [40, 40]]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": 16,
+        "Name": "_G",
+        "DNO": "ENWL",
+        "Area": "North West England",
+        "DNO_Full": "Electricity North West"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[200, 0], [300, 0], [300, 100], [200, 100], [200, 0]]
+        ]
+      }
+    }
+  ]
+}

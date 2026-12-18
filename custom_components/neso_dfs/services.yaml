@@ -1,0 +1,2 @@
+lookup_dno:
+  # No fields: the lookup is for Home Assistant's home location.

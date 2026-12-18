@@ -12,6 +12,10 @@ CONF_PARTICIPANT_NAME: Final = "participant_name"
 CONF_COMPARISON_UNIT_ID: Final = "comparison_unit_id"
 CONF_HISTORY_DAYS: Final = "history_days"
 
+#: The action that resolves a postcode or a position to its DNO licence area.
+SERVICE_LOOKUP_DNO: Final = "lookup_dno"
+ATTR_POSTCODE: Final = "postcode"
+
 DEFAULT_UNIT_ID: Final = "HILD-10-Z10"
 DEFAULT_PARTICIPANT_NAME: Final = "HILDEBRAND TECHNOLOGY LIMITED"
 DEFAULT_COMPARISON_UNIT_ID: Final = "OCTO-10-Z10"

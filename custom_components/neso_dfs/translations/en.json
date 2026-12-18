@@ -63,5 +63,11 @@
         "name": "Sessions"
       }
     }
+  },
+  "services": {
+    "lookup_dno": {
+      "name": "Look up distribution network operator",
+      "description": "Find the GB distribution network operator that covers Home Assistant's home location. Returns the MPAN distributor ID (10-23), its GSP group, the operator, the licence area and the nearest postcode."
+    }
   }
 }

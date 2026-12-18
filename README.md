@@ -89,6 +89,43 @@ Note that a unit ID cannot be guessed: the middle number is the provider's own
 index, not the zone. Zone 10 holds `HILD-10-Z10` but also `AXLE-01-Z10` and
 `INFI-14-Z10`, which is why the list is read from NESO rather than constructed.
 
+## Which distribution network operator?
+
+The `neso_dfs.lookup_dno` action resolves Home Assistant's home location — the
+latitude and longitude set under **Settings → System → Home location** — to
+the distribution network operator that covers it: the two-digit MPAN
+distributor id, its GSP group, the operator and the licence area.
+
+```yaml
+action: neso_dfs.lookup_dno
+```
+
+It takes no arguments and answers as a response (`return_response: true`, or
+the response view in Developer tools → Actions):
+
+```yaml
+dno_id: 12
+gsp_group: _C
+operator: UKPN
+operator_name: UK Power Networks
+area: London
+postcode: E1 6AN
+```
+
+The home location is resolved to its nearest postcode through
+[postcodes.io](https://postcodes.io), whose eastings and northings are on the
+same Ordnance Survey grid as NESO's fourteen licence-area polygons, so the
+point drops straight into the polygon test and nothing needs a projection.
+Both sources are public and need no key. The home location is only as exact as
+that postcode's centroid.
+
+Northern Ireland has its own network (NIE Networks) and no GB DNO, so its
+postcodes are reported rather than guessed at. On an independent network an
+MPAN carries the IDNO's own distributor id; the lookup reports the regional DNO
+whose licence area the property sits in. Note too that the DNO is not the DFS
+zone: the twelve zones follow transmission constraints and cut across the
+licence areas, so this does not replace picking your zone at setup.
+
 ## Alerting
 
 The integration fires an event rather than sending a notification, so you choose
@@ -158,6 +195,9 @@ NESO's public CKAN SQL endpoint, no key needed:
 - `https://api.neso.energy/api/3/action/datastore_search_sql`
 - DFS Utilisation Report: `3ebf77d7-05df-466e-a023-dc45a90efeea`
 - DFS Service Requirement: `3635fd80-49d7-4d02-964d-cc8c08d50302`
+- [GB DNO Licence Areas](https://www.neso.energy/data-portal/gis-boundaries-for-gb-dno-license-areas) package, for the `lookup_dno` action
+- `https://api.postcodes.io` for postcode coordinates, and
+  [postcodes.io](https://postcodes.io) for postcodes
 
 See the [dataset page](https://www.neso.energy/data-portal/demand-flexibility).
 Resource IDs and column names change between NESO data years; the integration
