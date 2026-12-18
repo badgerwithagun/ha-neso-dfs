@@ -20,6 +20,7 @@ from .const import (
 )
 from .coordinator import NesoDfsCoordinator
 from .parsing import GRID_ZONE
+from .services import async_register_services
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,6 +59,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NesoDfsConfigEntry) -> b
         )
     )
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+    async_register_services(hass)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

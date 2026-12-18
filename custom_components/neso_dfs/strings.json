@@ -63,5 +63,25 @@
         "name": "Sessions"
       }
     }
+  },
+  "services": {
+    "lookup_dno": {
+      "name": "Look up distribution network operator",
+      "description": "Find the GB distribution network operator that covers a postcode or a pair of coordinates. Returns the MPAN distributor ID (10-23), its GSP group, operator, licence area and the postcode the lookup resolved to.",
+      "fields": {
+        "postcode": {
+          "name": "Postcode",
+          "description": "A live UK postcode. Give this or both coordinates, not both."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Latitude in decimal degrees (WGS84). Must be given with longitude."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "Longitude in decimal degrees (WGS84). Must be given with latitude."
+        }
+      }
+    }
   }
 }

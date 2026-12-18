@@ -1,0 +1,32 @@
+{
+  "success": true,
+  "result": {
+    "name": "gis-boundaries-for-gb-dno-license-areas",
+    "resources": [
+      {
+        "name": "GB DNO Licence Areas 20240503 with ESRI Shape File",
+        "format": "ZIP",
+        "last_modified": "2024-05-08T11:54:50.115016",
+        "url": "https://api.neso.energy/dataset/old-shapes.zip"
+      },
+      {
+        "name": "GB DNO Licence Areas 20200506 with GeoJson",
+        "format": "GeoJSON",
+        "last_modified": "2024-05-08T11:51:23.868845",
+        "url": "https://api.neso.energy/dataset/old-boundaries.geojson"
+      },
+      {
+        "name": "GB DNO Licence Areas 20240503 with GeoJson",
+        "format": "GeoJSON",
+        "last_modified": "2024-05-08T11:57:08.460183",
+        "url": "https://api.neso.energy/dataset/new-boundaries.geojson"
+      },
+      {
+        "name": "GB DNO Licence Areas 20240503",
+        "format": "PNG",
+        "last_modified": "2024-05-24T10:38:52.719744",
+        "url": "https://api.neso.energy/dataset/boundaries.png"
+      }
+    ]
+  }
+}
