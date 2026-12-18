@@ -10,7 +10,7 @@
       },
       "provider": {
         "title": "Provider to watch",
-        "description": "These providers bid into your home zone (zone {zone}). Pick the one behind your flexibility scheme — Uswitch Reduce & Earn bids through Hildebrand Technology.",
+        "description": "These providers bid into your home; zone {zone}. Pick the one behind your flexibility scheme — Uswitch Reduce & Earn bids through Hildebrand Technology.",
         "data": {
           "unit_id": "Provider",
           "comparison_unit_id": "Compare with"

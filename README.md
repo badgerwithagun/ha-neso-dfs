@@ -76,8 +76,8 @@ whose accepted price is reported alongside for context.
 The zone is not asked for. It is the zone covering Home Assistant's home
 location (**Settings → System → Home location**), worked out from NESO's
 [`12_Zones_DFS.geojson`](https://www.neso.energy/data-portal/demand-flexibility)
-polygons, and the provider step says so: "These providers bid into your home
-zone (zone 10)…". When the home location falls in none of the zones, setup
+polygons, and the provider step says so: "These providers bid into your home;
+zone 10…". When the home location falls in none of the zones, setup
 asks for the postcode of the home instead and resolves that to its zone.
 
 The comparison provider can be changed later under the integration's
