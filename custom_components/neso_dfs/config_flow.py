@@ -127,6 +127,12 @@ class NesoDfsConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.debug("Home location is in no DFS zone: %s", error)
         else:
             if zone in zones:
+                _LOGGER.debug(
+                    "Home location (%s, %s) is in DFS zone %s",
+                    self.hass.config.latitude,
+                    self.hass.config.longitude,
+                    zone,
+                )
                 self._zone = zone
                 return await self.async_step_provider()
 
@@ -140,14 +146,19 @@ class NesoDfsConfigFlow(ConfigFlow, domain=DOMAIN):
         try:
             latitude, longitude = await async_fetch_position(session, postcode)
         except DfsZoneError:
+            _LOGGER.debug("Postcode %s could not be resolved", postcode)
             error = "postcode_not_found"
         else:
             try:
                 zone = self._zones.zone_at(latitude=latitude, longitude=longitude)
             except DfsZoneError:
+                _LOGGER.debug(
+                    "Postcode %s (%s, %s) is in no DFS zone", postcode, latitude, longitude
+                )
                 error = "not_in_zone"
             else:
                 if zone in zones:
+                    _LOGGER.debug("Postcode %s resolves to DFS zone %s", postcode, zone)
                     self._zone = zone
                     return await self.async_step_provider()
                 error = "not_in_zone"
@@ -177,6 +188,12 @@ class NesoDfsConfigFlow(ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_configured()
 
             comparison = user_input.get(CONF_COMPARISON_UNIT_ID, NONE)
+            _LOGGER.info(
+                "Adding NESO DFS for %s (zone %s, unit %s)",
+                unit.participant,
+                unit.zone,
+                unit.unit_id,
+            )
             return self.async_create_entry(
                 title=f"{unit.participant} (zone {unit.zone})",
                 data={
@@ -222,12 +239,17 @@ class NesoDfsOptionsFlow(OptionsFlow):
 
         if user_input is not None:
             comparison = user_input.get(CONF_COMPARISON_UNIT_ID, NONE)
+            history_days = int(user_input.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS))
+            _LOGGER.info(
+                "Options changed for %s: comparison %s, history %d day(s)",
+                watched,
+                comparison if comparison != NONE else "none",
+                history_days,
+            )
             return self.async_create_entry(
                 data={
                     CONF_COMPARISON_UNIT_ID: "" if comparison == NONE else comparison,
-                    CONF_HISTORY_DAYS: int(
-                        user_input.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS)
-                    ),
+                    CONF_HISTORY_DAYS: history_days,
                 }
             )
 

@@ -14,6 +14,7 @@ from homeassistant.helpers.event import async_track_time_change
 from .alerter import AlertStore, WindowAlerter
 from .api import NesoDataPortalClient
 from .const import (
+    CONF_UNIT_ID,
     POLL_TIMES,
     STORAGE_KEY_TEMPLATE,
     STORAGE_VERSION,
@@ -35,6 +36,11 @@ type NesoDfsConfigEntry = ConfigEntry[NesoDfsCoordinator]
 
 async def async_setup_entry(hass: HomeAssistant, entry: NesoDfsConfigEntry) -> bool:
     """Set up a DFS unit from a config entry."""
+    _LOGGER.debug(
+        "Setting up NESO DFS entry %s (unit %s)",
+        entry.entry_id,
+        entry.data.get(CONF_UNIT_ID, "unknown"),
+    )
     store = AlertStore(
         hass, STORAGE_VERSION, STORAGE_KEY_TEMPLATE.format(entry_id=entry.entry_id)
     )
@@ -62,12 +68,39 @@ async def async_setup_entry(hass: HomeAssistant, entry: NesoDfsConfigEntry) -> b
     async_register_services(hass)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _LOGGER.info(
+        "NESO DFS ready for %s (zone %s, unit %s)",
+        coordinator.participant_name,
+        coordinator.zone,
+        coordinator.unit_id,
+    )
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: NesoDfsConfigEntry) -> bool:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unit_id = entry.data.get(CONF_UNIT_ID, "unknown")
+    if unloaded:
+        _LOGGER.info("Unloaded NESO DFS for unit %s (entry %s)", unit_id, entry.entry_id)
+    else:
+        _LOGGER.warning(
+            "Could not unload NESO DFS for unit %s (entry %s)", unit_id, entry.entry_id
+        )
+    return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Delete the alert state kept for an entry the user has removed."""
+    store = AlertStore(
+        hass, STORAGE_VERSION, STORAGE_KEY_TEMPLATE.format(entry_id=entry.entry_id)
+    )
+    await store.async_remove()
+    _LOGGER.info(
+        "Removed NESO DFS for unit %s (entry %s); deleted its alert state",
+        entry.data.get(CONF_UNIT_ID, "unknown"),
+        entry.entry_id,
+    )
 
 
 def _scheduled_refresh(coordinator: NesoDfsCoordinator):
@@ -85,4 +118,9 @@ def _scheduled_refresh(coordinator: NesoDfsCoordinator):
 
 async def _async_reload_entry(hass: HomeAssistant, entry: NesoDfsConfigEntry) -> None:
     """Reload the entry when its options change."""
+    _LOGGER.debug(
+        "Options changed for NESO DFS unit %s (entry %s); reloading",
+        entry.data.get(CONF_UNIT_ID, "unknown"),
+        entry.entry_id,
+    )
     await hass.config_entries.async_reload(entry.entry_id)

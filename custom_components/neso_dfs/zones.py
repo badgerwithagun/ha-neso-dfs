@@ -67,6 +67,11 @@ class DfsZones:
         """Store the parsed zones."""
         self._areas = tuple(areas)
 
+    @property
+    def count(self) -> int:
+        """Return how many zones were parsed."""
+        return len(self._areas)
+
     @classmethod
     def from_geojson(cls, payload: dict[str, Any]) -> DfsZones:
         """Build the zones from NESO's GeoJSON feature collection."""
@@ -145,6 +150,7 @@ async def async_fetch_position(session: ClientSession, postcode: str) -> tuple[f
 
 async def async_fetch_zones(session: ClientSession) -> DfsZones:
     """Read the DFS zones from the zipped download NESO serves."""
+    _LOGGER.debug("Reading the DFS zones from %s", DFS_ZONES_URL)
     try:
         async with session.get(
             DFS_ZONES_URL,
@@ -159,7 +165,9 @@ async def async_fetch_zones(session: ClientSession) -> DfsZones:
     except (ClientError, TimeoutError) as error:
         raise DfsZoneError(f"Could not read the DFS zones file: {error}") from error
 
-    return DfsZones.from_geojson(_zones_geojson(archive))
+    zones = DfsZones.from_geojson(_zones_geojson(archive))
+    _LOGGER.debug("Read %d DFS zones from NESO", zones.count)
+    return zones
 
 
 def _zones_geojson(archive: bytes) -> dict[str, Any]:

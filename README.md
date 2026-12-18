@@ -128,6 +128,19 @@ zone: the twelve zones follow transmission constraints and cut across the
 licence areas, so setup takes the zone from the twelve-zone file, never from
 these licence areas.
 
+## Logging
+
+Everything is logged under `custom_components.neso_dfs`: entry setup, unload
+and removal, option changes, the config-flow zone detection and postcode
+fallback, every poll, NESO API failures and each new session. To see debug
+detail in your log, add this to `configuration.yaml` and restart:
+
+```yaml
+logger:
+  logs:
+    custom_components.neso_dfs: debug
+```
+
 ## Alerting
 
 The integration fires an event rather than sending a notification, so you choose

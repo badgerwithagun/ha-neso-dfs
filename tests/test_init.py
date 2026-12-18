@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntryState
@@ -12,6 +13,8 @@ from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
 )
+
+from custom_components.neso_dfs.const import STORAGE_KEY_TEMPLATE
 
 from .conftest import EVENT_DAY, REQUIREMENT_URL, load_response
 
@@ -177,3 +180,47 @@ async def test_time_moves_on_without_a_known_session(
     await hass.async_block_till_done()
 
     assert hass.states.get(BINARY_SENSOR).state == STATE_OFF
+
+
+async def test_removing_an_entry_deletes_its_stored_alert_state(
+    hass: HomeAssistant, config_entry: MockConfigEntry, neso_api, freezer, hass_storage
+) -> None:
+    freezer.move_to(EVENT_DAY)
+    await setup_entry(hass, config_entry)
+    key = STORAGE_KEY_TEMPLATE.format(entry_id=config_entry.entry_id)
+    assert key in hass_storage
+
+    await hass.config_entries.async_remove(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert key not in hass_storage
+
+
+async def test_setup_and_removal_are_logged(
+    hass: HomeAssistant, config_entry: MockConfigEntry, neso_api, freezer, caplog
+) -> None:
+    freezer.move_to(EVENT_DAY)
+
+    with caplog.at_level(logging.INFO, logger="custom_components.neso_dfs"):
+        await setup_entry(hass, config_entry)
+        await hass.config_entries.async_remove(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("NESO DFS ready for HILDEBRAND" in message for message in messages)
+    assert any("Removed NESO DFS for unit HILD-10-Z10" in message for message in messages)
+    assert any("New DFS window" in message for message in messages)
+
+
+async def test_unloading_an_entry_is_logged(
+    hass: HomeAssistant, config_entry: MockConfigEntry, neso_api, freezer, caplog
+) -> None:
+    freezer.move_to(EVENT_DAY)
+    await setup_entry(hass, config_entry)
+
+    with caplog.at_level(logging.INFO, logger="custom_components.neso_dfs"):
+        assert await hass.config_entries.async_unload(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("Unloaded NESO DFS for unit HILD-10-Z10" in message for message in messages)
